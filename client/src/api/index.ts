@@ -1,0 +1,92 @@
+import axios, { type AxiosInstance } from 'axios';
+
+const TOKEN_KEY = 'hs_token';
+
+const instance: AxiosInstance = axios.create({
+  baseURL: __API_BASE__,
+  timeout: 15000,
+});
+
+instance.interceptors.request.use((config) => {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+instance.interceptors.response.use(
+  (res) => {
+    const body = res.data;
+    if (body && typeof body === 'object' && 'code' in body) {
+      if (body.code === 0) return body.data;
+      const err = new Error(body.message || '请求失败') as Error & { code?: number };
+      err.code = body.code;
+      return Promise.reject(err);
+    }
+    return body;
+  },
+  (err) => {
+    if (err.response?.status === 401 && !err.config?.headers?.['X-Silent-Auth']) {
+      localStorage.removeItem(TOKEN_KEY);
+      // 辅助接口带 X-Silent-Auth 时只静默失败，不把用户踢去登录（防匿名访客被误踢）
+      if (location.pathname !== '/login') location.href = '/login';
+    }
+    return Promise.reject(err);
+  },
+);
+
+type Unwrapped = <T = any>(url: string, data?: any, config?: any) => Promise<T>;
+
+const http = {
+  get: ((url, data, config) =>
+    instance.get(url, { params: data, ...config })) as Unwrapped,
+  post: ((url, data, config) => instance.post(url, data, config)) as Unwrapped,
+  put: ((url, data, config) => instance.put(url, data, config)) as Unwrapped,
+};
+
+export function setToken(token: string) {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+export function clearToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export const api = {
+  // 认证
+  wxLogin: (code: string) => http.post('/auth/wx/login', { code, app: 'wechat' }),
+  phoneLogin: (phone: string, code: string) => http.post('/auth/phone/login', { phone, code }),
+  me: () => http.get('/users/me'),
+  meta: () => http.get('/users/meta', {}, { headers: { 'X-Silent-Auth': '1' } }),
+
+  // 师傅
+  registerWorker: (data: any) => http.post('/workers/register', data),
+  workerMe: () => http.get('/workers/me'),
+  setWorkerStatus: (status: number) => http.put('/workers/status', { status }),
+  reportLocation: (lat: number, lng: number) => http.post('/workers/location', { lat, lng }),
+  nearbyWorkers: (lat: number, lng: number, radius = 5000, skill?: string) =>
+    http.get('/workers/nearby', { lat, lng, radius, skill }, { headers: { 'X-Silent-Auth': '1' } }),
+
+  // 订单
+  createOrder: (data: any) => http.post('/orders/retail', data),
+  publishLead: (data: any) => http.post('/orders/lead', data),
+  hall: (lat: number, lng: number, radius = 5000) => http.get('/orders/hall', { lat, lng, radius }),
+  recommend: (id: number) => http.get(`/orders/${id}/recommend`),
+  myOrders: () => http.get('/orders/mine'),
+  workerOrders: () => http.get('/orders/worker/mine'),
+  acceptOrder: (id: number) => http.post(`/orders/${id}/accept`),
+  checkIn: (id: number, lat: number, lng: number) => http.post(`/orders/${id}/check-in`, { lat, lng }),
+  startService: (id: number) => http.post(`/orders/${id}/start`),
+  completeOrder: (id: number) => http.post(`/orders/${id}/complete`),
+
+  // LBS
+  geocode: (address: string) => http.get('/lbs/geocode', { address }),
+  distance: (lat1: number, lng1: number, lat2: number, lng2: number) =>
+    http.get('/lbs/distance', { lat1, lng1, lat2, lng2 }, { headers: { 'X-Silent-Auth': '1' } }),
+
+  // 结算
+  mySettlements: () => http.get('/settlements/mine'),
+};
+
+export default http;

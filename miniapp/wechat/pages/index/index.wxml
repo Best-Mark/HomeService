@@ -1,0 +1,35 @@
+<view class="page">
+  <!-- 信息层：只展示信息，不铺操作按钮 -->
+  <view class="hero card">
+    <view class="hero-title">安心到家</view>
+    <view class="muted">持证上岗 · 就近匹配 · 平台托管</view>
+    <view class="muted location">{{locationText}}</view>
+  </view>
+
+  <view class="section-title">服务分类</view>
+  <view class="grid">
+    <view
+      class="service-item card"
+      wx:for="{{services}}"
+      wx:key="key"
+      data-key="{{item.key}}"
+      bindtap="goService"
+    >
+      <view class="service-icon">{{item.icon}}</view>
+      <view class="service-name">{{item.key}}</view>
+      <view class="muted service-desc">{{item.desc}}</view>
+    </view>
+  </view>
+
+  <view class="section-title">附近师傅</view>
+  <view class="card" wx:if="{{nearby.length}}">
+    <view class="row between worker-row" wx:for="{{nearby}}" wx:key="id">
+      <view>
+        <view class="worker-name">{{item.name}}</view>
+        <view class="muted">{{item.distanceText}} · 评分 {{item.rating}}</view>
+      </view>
+      <view class="tag" wx:for="{{item.skills}}" wx:for-item="s" wx:key="*this">{{s}}</view>
+    </view>
+  </view>
+  <view class="empty" wx:else>附近暂无师傅，发布需求帮您智能匹配</view>
+</view>

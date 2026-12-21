@@ -1,0 +1,29 @@
+{
+  "name": "home-service-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "家政服务平台 monorepo（server NestJS + client H5/PC + admin 后台 + miniapp 原生小程序）",
+  "workspaces": [
+    "server",
+    "admin",
+    "client"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:server": "npm -w server run start:dev",
+    "dev:admin": "npm -w admin run dev",
+    "dev:client": "npm -w client run dev",
+    "build:server": "npm -w server run build",
+    "build:admin": "npm -w admin run build",
+    "build:client": "npm -w client run build",
+    "build": "npm run build:server && npm run build:admin && npm run build:client",
+    "migrate": "npm -w server run migrate",
+    "deploy": "node deploy/deploy-git.js",
+    "check:git": "node deploy/check-remote.js",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "typecheck": "npm -w server run typecheck"
+  },
+  "devDependencies": {}
+}

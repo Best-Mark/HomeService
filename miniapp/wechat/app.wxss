@@ -1,0 +1,85 @@
+/* 全局设计变量与基础样式（人性化：大字号、高对比、充足留白） */
+page {
+  --brand: #1a9c7a;
+  --brand-dark: #14805f;
+  --text: #1f2430;
+  --muted: #8a8f99;
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --danger: #e5484d;
+  --warn: #f5a623;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 30rpx;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+}
+
+.page {
+  min-height: 100vh;
+  padding: 24rpx;
+  box-sizing: border-box;
+  padding-bottom: 160rpx;
+}
+
+.card {
+  background: var(--card);
+  border-radius: 20rpx;
+  padding: 28rpx;
+  margin-bottom: 20rpx;
+  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.04);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.between {
+  justify-content: space-between;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 26rpx;
+}
+
+.brand {
+  color: var(--brand);
+}
+
+.btn-primary {
+  background: var(--brand);
+  color: #fff;
+  border-radius: 44rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  text-align: center;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.btn-primary[disabled] {
+  opacity: 0.5;
+}
+
+.tag {
+  display: inline-block;
+  padding: 6rpx 16rpx;
+  border-radius: 24rpx;
+  background: #e8f6f1;
+  color: var(--brand-dark);
+  font-size: 24rpx;
+  margin-right: 12rpx;
+}
+
+.section-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  margin: 12rpx 0 20rpx;
+}
+
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 80rpx 0;
+}

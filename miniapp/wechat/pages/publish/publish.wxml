@@ -1,0 +1,46 @@
+<view class="page">
+  <!-- 表单信息层 -->
+  <view class="card">
+    <view class="field-label">服务类型</view>
+    <view class="templates">
+      <text
+        class="template {{serviceType === item ? 'active' : ''}}"
+        wx:for="{{templates}}"
+        wx:key="*this"
+        data-key="{{item}}"
+        bindtap="chooseTemplate"
+      >{{item}}</text>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="field-label">需求说明</view>
+    <textarea
+      class="textarea"
+      placeholder="说说具体需求，例如：三室两厅日常保洁，有宠物"
+      value="{{description}}"
+      bindinput="onDescInput"
+      maxlength="500"
+    />
+    <view class="tools">
+      <view class="tool" bindtap="startVoice">🎤 语音输入</view>
+      <view class="tool" bindtap="chooseImage">🖼 上传图片</view>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="field-label">薪资预算（元）</view>
+    <input class="input" type="digit" placeholder="例如 80" value="{{amount}}" bindinput="onAmountInput" />
+    <view class="field-label">服务地址</view>
+    <view class="address" bindtap="chooseAddress">{{address || '点击地图选择（精确到门牌号）'}}</view>
+    <view class="field-label">上门时间（可选）</view>
+    <picker mode="date" bindchange="onTimeChange">
+      <view class="address">{{serviceAt || '选择日期'}}</view>
+    </picker>
+  </view>
+
+  <!-- 操作 dock -->
+  <view class="dock">
+    <view class="btn-primary {{busy ? 'disabled' : ''}}" bindtap="submit">{{busy ? '发布中…' : '发布并智能匹配'}}</view>
+  </view>
+</view>

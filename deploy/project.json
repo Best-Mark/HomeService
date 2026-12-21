@@ -1,0 +1,24 @@
+{
+  "project": "home-service",
+  "displayName": "家政服务平台",
+  "repo": "",
+  "branch": "release",
+  "site": "",
+  "siteDir": "",
+  "process": "home-service",
+  "identities": {
+    "server": {
+      "mode": "deploy-key",
+      "hostAlias": "github-home-service",
+      "keyFile": "~/.ssh/home_service_deploy",
+      "legacyKeyFile": "~/.ssh/id_ed25519",
+      "remote": ""
+    },
+    "workstation": {
+      "mode": "account-key",
+      "account": "",
+      "keyFile": "~/.ssh/id_ed25519",
+      "remote": ""
+    }
+  }
+}

@@ -1,0 +1,30 @@
+<view class="page">
+  <!-- 信息层：筛选条件 + 师傅列表，操作仅在底部 dock -->
+  <view class="card filter">
+    <view class="row between">
+      <view class="muted">距离范围</view>
+      <picker mode="selector" range="{{radiusOptions}}" range-key="label" value="{{radiusIndex}}" bindchange="onRadiusChange">
+        <view class="picker-value">{{radiusOptions[radiusIndex].label}} ›</view>
+      </picker>
+    </view>
+    <view class="muted skill-line" wx:if="{{skill}}">当前筛选：{{skill}}</view>
+  </view>
+
+  <view class="worker-card card" wx:for="{{workers}}" wx:key="id">
+    <view class="row between">
+      <view class="worker-name">{{item.name}}</view>
+      <view class="brand rating">⭐ {{item.rating}}</view>
+    </view>
+    <view class="muted meta">{{item.distanceText}} · 预计 {{item.etaMinutes}} 分钟到达 · 完成 {{item.completedOrders}} 单</view>
+    <view class="tags">
+      <text class="tag" wx:for="{{item.skills}}" wx:for-item="s" wx:key="*this">{{s}}</text>
+    </view>
+  </view>
+
+  <view class="empty" wx:if="{{!loading && !workers.length}}">该范围内暂无师傅，试试发布需求让系统智能匹配</view>
+
+  <!-- 底部操作 dock：信息区与操作区分离 -->
+  <view class="dock">
+    <view class="btn-primary" bindtap="goPublish">发布需求，智能匹配</view>
+  </view>
+</view>

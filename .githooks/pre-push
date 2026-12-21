@@ -1,0 +1,25 @@
+#!/bin/sh
+# ═══════════════════════════════════════════════════════════════════════════
+# 家政服务平台 · 一项目一名一钥：推送到任何远端之前，先确认「目标确实是本项目」
+#
+# 安装（每台机器一次）：git config core.hooksPath .githooks
+# 等价命令：            npm run hooks:install
+#
+# 用 git 传入的真实远端（$1 远端名 / $2 URL）校验，而不是只看 origin——
+# 这样即使有人临时 `git push 别的远端` 也会被拦下。
+# 未登记仓库（deploy/project.json 的 repo 为空）时校验自动放行（fail-open）。
+# ═══════════════════════════════════════════════════════════════════════════
+
+REMOTE_NAME="$1"
+REMOTE_URL="$2"
+
+cd "$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+
+if command -v node >/dev/null 2>&1; then
+  node deploy/check-remote.js --remote "$REMOTE_NAME" --url "$REMOTE_URL" || exit 1
+else
+  # node 不在 PATH 时不拦（否则会把所有推送堵死），但必须让使用者知道校验被跳过了
+  echo "⚠ 未找到 node，已跳过推送归属校验；请手动执行 npm run check:git" >&2
+fi
+
+exit 0

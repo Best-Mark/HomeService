@@ -1,0 +1,58 @@
+.field-label {
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-bottom: 16rpx;
+}
+.templates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+.template {
+  padding: 14rpx 24rpx;
+  border-radius: 32rpx;
+  background: #f2f3f5;
+  color: var(--text);
+  font-size: 28rpx;
+}
+.template.active {
+  background: var(--brand);
+  color: #fff;
+}
+.textarea {
+  width: 100%;
+  min-height: 180rpx;
+  font-size: 30rpx;
+  line-height: 1.6;
+}
+.tools {
+  display: flex;
+  gap: 32rpx;
+  margin-top: 16rpx;
+}
+.tool {
+  color: var(--brand);
+  font-size: 28rpx;
+}
+.input {
+  border-bottom: 1rpx solid #eee;
+  padding: 12rpx 0;
+  font-size: 30rpx;
+}
+.address {
+  padding: 16rpx;
+  background: #f7f8fa;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  margin-bottom: 20rpx;
+}
+.dock {
+  position: fixed;
+  left: 24rpx;
+  right: 24rpx;
+  bottom: 24rpx;
+  z-index: 100;
+}
+.disabled {
+  opacity: 0.6;
+}

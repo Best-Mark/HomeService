@@ -1,0 +1,288 @@
+import { DataSource } from 'typeorm';
+
+/**
+ * 版本化数据库结构迁移（借鉴 MShop server/src/utils/schemaMigrations.js 的契约，
+ * 按本项目 TypeORM + SQLite/MySQL 双栈重写）。
+ *
+ * 背景：TypeORM synchronize 只管「实体对得上的结构」，补列/补索引/数据回填这类
+ * 存量库演进没有版本号、不留记录、不可审计——线上到底补没补某一列，只能翻启动日志碰运气。
+ *
+ * 现在：每条结构变更登记在「schema_migrations」表里
+ * （id / 分组 / 说明 / 状态 / 耗时 / 错误 / 时间），
+ * `npm run migrate status` 可随时查看当前数据库处于哪个版本、有没有失败项。
+ *
+ * 规则（重要）：
+ *  1. 迁移 id 是「稳定标识」，一旦发布就不可修改或改名——改名等同于新迁移。
+ *  2. 新增迁移只能【追加到数组末尾】，不要插队（顺序即执行顺序）。
+ *  3. 迁移函数必须自身幂等（先探测再改），老库补登记时不会产生实际变更。
+ *  4. 迁移函数返回 { changed: boolean }：
+ *        true  = 本次真的改了结构/数据（状态记为 applied）
+ *        false = 本来就满足（状态记为 present，即「历史已存在、本次补登记」）
+ *  5. 失败的迁移不会被登记为完成（记 failed 备查），下次启动自动重试。
+ *  6. 回滚：结构变更的自动回滚风险高于收益，本模块只做「正向 + 记录」；
+ *     需要回退时用 `npm run migrate status` 查到已应用项，再手工执行逆向 SQL 或恢复备份。
+ */
+
+export const MIGRATIONS_TABLE = 'schema_migrations';
+
+export interface MigrationContext {
+  dataSource: DataSource;
+  /** mysql 时为库名；sqlite 时为 null */
+  database: string | null;
+  isMysql: boolean;
+}
+
+export interface Migration {
+  /** 稳定标识（发布后不可改名），形如 orders.index.idx_orders_status_created */
+  id: string;
+  /** 所属分组（表名/模块） */
+  grp: string;
+  /** 人类可读说明 */
+  descr: string;
+  run: (ctx: MigrationContext) => Promise<{ changed: boolean }>;
+}
+
+/** 重复列 / 重复索引：并发启动或历史遗留时的正常情况，不视为失败 */
+const isIgnorable = (e: any): boolean => {
+  const errno = e?.errno ?? e?.original?.errno;
+  if ([1060, 1061, 1091].includes(Number(errno))) return true; // MySQL: dup field / dup key / can't drop
+  const msg = String(e?.message || '');
+  return /duplicate column name|already exists/i.test(msg); // SQLite
+};
+
+export async function columnExists(ctx: MigrationContext, table: string, column: string): Promise<boolean> {
+  if (ctx.isMysql) {
+    const rows: any[] = await ctx.dataSource.query(
+      'SELECT COUNT(*) AS cnt FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+      [ctx.database, table, column],
+    );
+    return Number(rows?.[0]?.cnt ?? 0) > 0;
+  }
+  // SQLite：PRAGMA 不支持参数绑定，表名来自代码常量（非用户输入）
+  const rows: any[] = await ctx.dataSource.query(`PRAGMA table_info("${table}")`);
+  return (rows || []).some((r) => String(r.name) === column);
+}
+
+export async function indexExists(ctx: MigrationContext, table: string, indexName: string): Promise<boolean> {
+  if (ctx.isMysql) {
+    const rows: any[] = await ctx.dataSource.query(
+      'SELECT COUNT(*) AS cnt FROM information_schema.statistics WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND INDEX_NAME = ?',
+      [ctx.database, table, indexName],
+    );
+    return Number(rows?.[0]?.cnt ?? 0) > 0;
+  }
+  const rows: any[] = await ctx.dataSource.query(
+    `SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND name = ?`,
+    [table, indexName],
+  );
+  return (rows || []).length > 0;
+}
+
+/** 生成「缺列才补」的迁移函数 */
+export const addColumnIfMissing =
+  (table: string, column: string, sql: string): Migration['run'] =>
+  async (ctx) => {
+    try {
+      if (await columnExists(ctx, table, column)) return { changed: false };
+      await ctx.dataSource.query(sql);
+      return { changed: true };
+    } catch (e) {
+      if (isIgnorable(e)) return { changed: false };
+      throw e;
+    }
+  };
+
+/** 生成「缺索引才建」的迁移函数（unique 必须与历史 SQL 保持一致） */
+export const addIndexIfMissing =
+  (table: string, indexName: string, columns: string[], opts: { unique?: boolean } = {}): Migration['run'] =>
+  async (ctx) => {
+    try {
+      if (await indexExists(ctx, table, indexName)) return { changed: false };
+      const kind = opts.unique ? 'UNIQUE INDEX' : 'INDEX';
+      await ctx.dataSource.query(`CREATE ${kind} ${indexName} ON ${table} (${columns.join(', ')})`);
+      return { changed: true };
+    } catch (e) {
+      if (isIgnorable(e)) return { changed: false };
+      throw e;
+    }
+  };
+
+// ─────────────────────────────────────────────────────────────
+// 迁移清单（只允许【追加到数组末尾】）
+// 列名与实体属性名一致（TypeORM 默认驼峰列名）。
+// ─────────────────────────────────────────────────────────────
+export const SCHEMA_MIGRATIONS: Migration[] = [
+  // ── 订单热路径复合索引（实体上只有单列 @Index，列表/派单/关单扫描靠这里）──
+  {
+    id: 'orders.index.idx_orders_status_created',
+    grp: 'orders',
+    descr: '订单状态+创建时间复合索引（列表分页、超时关单扫描）',
+    run: addIndexIfMissing('orders', 'idx_orders_status_created', ['status', 'createdAt']),
+  },
+  {
+    id: 'orders.index.idx_orders_customer_status',
+    grp: 'orders',
+    descr: '用户订单列表复合索引（customerId + status）',
+    run: addIndexIfMissing('orders', 'idx_orders_customer_status', ['customerId', 'status']),
+  },
+  {
+    id: 'orders.index.idx_orders_worker_status',
+    grp: 'orders',
+    descr: '师傅接单列表复合索引（workerId + status）',
+    run: addIndexIfMissing('orders', 'idx_orders_worker_status', ['workerId', 'status']),
+  },
+  {
+    id: 'workers.index.idx_workers_status_loc',
+    grp: 'workers',
+    descr: 'LBS 派单与僵尸接单检查索引（status + locationUpdatedAt）',
+    run: addIndexIfMissing('workers', 'idx_workers_status_loc', ['status', 'locationUpdatedAt']),
+  },
+  {
+    id: 'system_logs.index.idx_system_logs_kind_created',
+    grp: 'system_logs',
+    descr: '系统日志按类型+时间倒序查询索引',
+    run: addIndexIfMissing('system_logs', 'idx_system_logs_kind_created', ['kind', 'createdAt']),
+  },
+];
+
+// ─────────────────────────────────────────────────────────────
+
+export function migrationCtx(dataSource: DataSource): MigrationContext {
+  const type = String((dataSource.options as any).type || '');
+  const isMysql = type === 'mysql' || type === 'mariadb';
+  const database = isMysql ? String((dataSource.options as any).database || '') || null : null;
+  return { dataSource, database, isMysql };
+}
+
+/**
+ * 登记表 DDL：MySQL / SQLite 双兼容
+ * （TEXT 不能带默认值 → error 可空；时间用 ISO 字符串存 VARCHAR，两边都省事）。
+ */
+async function ensureRegistryTable(dataSource: DataSource) {
+  await dataSource.query(`
+    CREATE TABLE IF NOT EXISTS ${MIGRATIONS_TABLE} (
+      id VARCHAR(120) NOT NULL,
+      grp VARCHAR(64) NOT NULL DEFAULT '',
+      descr VARCHAR(255) NOT NULL DEFAULT '',
+      status VARCHAR(16) NOT NULL DEFAULT 'applied',
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      error TEXT NULL,
+      applied_at VARCHAR(40) NOT NULL DEFAULT '',
+      PRIMARY KEY (id)
+    )
+  `);
+}
+
+async function record(
+  dataSource: DataSource,
+  ctx: MigrationContext,
+  mig: Migration,
+  status: 'applied' | 'present' | 'failed',
+  durationMs: number,
+  error: string | null,
+) {
+  const params = [mig.id, mig.grp || '', mig.descr || '', status, durationMs, error || null, new Date().toISOString()];
+  if (ctx.isMysql) {
+    await dataSource.query(
+      `INSERT INTO ${MIGRATIONS_TABLE} (id, grp, descr, status, duration_ms, error, applied_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE grp = VALUES(grp), descr = VALUES(descr), status = VALUES(status),
+         duration_ms = VALUES(duration_ms), error = VALUES(error), applied_at = VALUES(applied_at)`,
+      params,
+    );
+  } else {
+    await dataSource.query(
+      `INSERT INTO ${MIGRATIONS_TABLE} (id, grp, descr, status, duration_ms, error, applied_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET grp = excluded.grp, descr = excluded.descr, status = excluded.status,
+         duration_ms = excluded.duration_ms, error = excluded.error, applied_at = excluded.applied_at`,
+      params,
+    );
+  }
+}
+
+async function readRegistry(dataSource: DataSource): Promise<any[]> {
+  const rows: any[] = await dataSource.query(
+    `SELECT id, grp, descr, status, duration_ms, error, applied_at FROM ${MIGRATIONS_TABLE}`,
+  );
+  return rows || [];
+}
+
+export interface MigrationRunResult {
+  applied: number;
+  present: number;
+  failed: number;
+  known: number;
+  failures: Array<{ id: string; message: string }>;
+}
+
+/**
+ * 执行全部待应用的迁移（启动自愈与 CLI 共用入口）。
+ * 已登记为 applied/present 的跳过；failed 的重试。
+ */
+export async function runSchemaMigrations(
+  dataSource: DataSource,
+  logger: { log: (...a: any[]) => void; error: (...a: any[]) => void } = console,
+): Promise<MigrationRunResult> {
+  await ensureRegistryTable(dataSource);
+  const ctx = migrationCtx(dataSource);
+
+  const existing = await readRegistry(dataSource);
+  const done = new Set(
+    existing.filter((r) => r.status === 'applied' || r.status === 'present').map((r) => String(r.id)),
+  );
+
+  let applied = 0;
+  let present = 0;
+  const failures: Array<{ id: string; message: string }> = [];
+
+  for (const mig of SCHEMA_MIGRATIONS) {
+    if (done.has(mig.id)) continue;
+    const t0 = Date.now();
+    try {
+      const res = (await mig.run(ctx)) || { changed: false };
+      const status = res.changed ? 'applied' : 'present';
+      await record(dataSource, ctx, mig, status, Date.now() - t0, null);
+      if (status === 'applied') {
+        applied += 1;
+        logger.log(`  ✅ 迁移 ${mig.id}（${mig.descr}）`);
+      } else {
+        present += 1;
+        logger.log(`  · 迁移 ${mig.id} 结构已存在，补登记`);
+      }
+    } catch (e) {
+      const ms = Date.now() - t0;
+      const message = (e as Error).message;
+      failures.push({ id: mig.id, message });
+      try {
+        await record(dataSource, ctx, mig, 'failed', ms, message);
+      } catch {
+        /* 记录失败不阻断 */
+      }
+      logger.error(`  ❌ 迁移 ${mig.id} 失败（下次启动会自动重试）: ${message}`);
+    }
+  }
+
+  return { applied, present, failed: failures.length, known: done.size, failures };
+}
+
+/** 读取当前迁移状态（`npm run migrate status`）。 */
+export async function migrationStatus(dataSource: DataSource) {
+  await ensureRegistryTable(dataSource);
+  const rows = await readRegistry(dataSource);
+  const byId = new Map(rows.map((r) => [String(r.id), r]));
+  return {
+    total: SCHEMA_MIGRATIONS.length,
+    pending: SCHEMA_MIGRATIONS.filter((m) => !byId.has(m.id) || byId.get(m.id)?.status === 'failed').map((m) => m.id),
+    records: SCHEMA_MIGRATIONS.map((m) => ({
+      id: m.id,
+      grp: m.grp,
+      descr: m.descr,
+      status: byId.has(m.id) ? byId.get(m.id)?.status : 'pending',
+      duration_ms: byId.has(m.id) ? byId.get(m.id)?.duration_ms : null,
+      error: byId.has(m.id) ? byId.get(m.id)?.error : null,
+      applied_at: byId.has(m.id) ? byId.get(m.id)?.applied_at : null,
+    })),
+    unknown: rows.filter((r) => !SCHEMA_MIGRATIONS.some((m) => m.id === String(r.id))).map((r) => String(r.id)),
+  };
+}

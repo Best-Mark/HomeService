@@ -1,0 +1,45 @@
+.tabs {
+  display: flex;
+  padding: 8rpx;
+  margin-bottom: 20rpx;
+}
+.tab {
+  flex: 1;
+  text-align: center;
+  padding: 18rpx 0;
+  font-size: 28rpx;
+  color: var(--muted);
+  border-radius: 16rpx;
+}
+.tab.active {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+}
+.order-card {
+  padding: 28rpx;
+}
+.order-type {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.status {
+  color: var(--brand);
+  font-size: 26rpx;
+}
+.meta {
+  margin-top: 8rpx;
+}
+.tags {
+  margin-top: 12rpx;
+}
+.actions {
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid #f0f1f3;
+}
+.btn-primary.small {
+  height: 68rpx;
+  line-height: 68rpx;
+  font-size: 28rpx;
+}

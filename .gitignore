@@ -1,0 +1,29 @@
+# 依赖
+node_modules/
+
+# 构建产物
+dist/
+
+# 环境与敏感配置
+.env
+.env.*
+!.env.example
+
+# 运行态 / 数据 / 上传 / 日志
+data/
+server/data/
+server/uploads/
+uploads/
+*.log
+logs/
+
+# 测试与覆盖率
+coverage/
+
+# 发布链暂存与服务器运行目录
+.stage-release/
+.deploy/
+
+# 系统杂物
+.DS_Store
+Thumbs.db

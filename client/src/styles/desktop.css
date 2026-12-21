@@ -1,0 +1,114 @@
+/* ===== PC 桌面壳专用覆盖层 =====
+   仅在 isPC 时挂载 DesktopShell，主应用页面组件完全复用，不改业务逻辑。 */
+
+@media (min-width: 1024px) and (pointer: fine) {
+  .desktop-shell {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  .desktop-sidebar {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 220px;
+    background: #0f2438;
+    color: #c7d2de;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .desktop-logo {
+    height: 60px;
+    line-height: 60px;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 600;
+    color: #fff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .desktop-nav {
+    padding: 12px 0;
+  }
+
+  .desktop-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 46px;
+    padding: 0 24px;
+    color: #c7d2de;
+    text-decoration: none;
+    font-size: 15px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+  }
+  .desktop-nav-item:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .desktop-nav-item.active {
+    background: rgba(26, 156, 122, 0.15);
+    color: #fff;
+    border-left-color: var(--brand);
+  }
+
+  .desktop-main {
+    margin-left: 220px;
+    flex: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .desktop-topbar {
+    height: 60px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    position: sticky;
+    top: 0;
+    z-index: 150;
+  }
+
+  .desktop-content {
+    padding: 24px 28px;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  /* 宽屏下页面容器取消移动端的 tabbar 留白，卡片改多栏栅格由页面自身 .pc-grid 控制 */
+  .desktop-content .page {
+    min-height: auto;
+    padding: 0;
+    padding-bottom: 0;
+  }
+
+  .pc-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .pc-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  /* 宽屏下底部 dock 归入内容流，不再 fixed */
+  .desktop-content .dock {
+    position: static;
+    max-width: none;
+    margin: 16px 0 0;
+  }
+
+  .desktop-tabbar {
+    display: none;
+  }
+}

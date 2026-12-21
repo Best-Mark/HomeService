@@ -1,0 +1,272 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { OrderStatus, OrderType, PaymentStatus } from '../../common/constants';
+import { BizException, BizCode } from '../../common/responses/biz.exception';
+import { bizNo } from '../../common/utils/id';
+import { geoHash, haversine } from '../lbs/utils/geo';
+import { LbsService } from '../lbs/lbs.service';
+import { UsersService } from '../users/users.service';
+import { WorkersService } from '../workers/workers.service';
+import { Order } from './entities/order.entity';
+
+export interface CreateRetailInput {
+  serviceType: string;
+  description?: string;
+  amount: number;
+  serviceAt?: Date;
+  durationHours?: number;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  attachments?: string[];
+}
+
+@Injectable()
+export class OrdersService {
+  constructor(
+    @InjectRepository(Order) private readonly orders: Repository<Order>,
+    private readonly lbs: LbsService,
+    private readonly users: UsersService,
+    private readonly workers: WorkersService,
+  ) {}
+
+  /** 路径A：标准商城直接下单，资金托管待支付。 */
+  async createRetail(customerId: number, dto: CreateRetailInput) {
+    const order = this.orders.create({
+      orderNo: bizNo('HS'),
+      type: OrderType.RETAIL,
+      customerId,
+      serviceType: dto.serviceType,
+      description: dto.description ?? null,
+      amount: dto.amount.toFixed(2),
+      status: OrderStatus.PENDING_PAYMENT,
+      paymentStatus: PaymentStatus.PENDING,
+      serviceAt: dto.serviceAt ?? null,
+      durationHours: dto.durationHours ?? null,
+      address: dto.address ?? null,
+      latitude: dto.latitude ?? null,
+      longitude: dto.longitude ?? null,
+      attachments: dto.attachments ?? null,
+    });
+    await this.orders.save(order);
+    return this.serialize(order);
+  }
+
+  /** 路径B：结构化发布需求，进入匹配中，等待智能推荐与沟通转化。 */
+  async publishLead(customerId: number, dto: CreateRetailInput) {
+    const order = this.orders.create({
+      orderNo: bizNo('LD'),
+      type: OrderType.RETAIL,
+      customerId,
+      serviceType: dto.serviceType,
+      description: dto.description ?? null,
+      amount: dto.amount.toFixed(2),
+      status: OrderStatus.MATCHING,
+      paymentStatus: PaymentStatus.PENDING,
+      serviceAt: dto.serviceAt ?? null,
+      durationHours: dto.durationHours ?? null,
+      address: dto.address ?? null,
+      latitude: dto.latitude ?? null,
+      longitude: dto.longitude ?? null,
+      attachments: dto.attachments ?? null,
+    });
+    await this.orders.save(order);
+    return this.serialize(order);
+  }
+
+  /** 抢单大厅：只看待接单线索，隐藏门牌号/电话（隐私保护），前端展示距离与智能标签。 */
+  async hall(workerId: number, lat: number, lng: number, radiusMeters = 5000, skill?: string) {
+    const qb = this.orders
+      .createQueryBuilder('o')
+      .where('o.status IN (:...statuses)', {
+        statuses: [OrderStatus.PAID, OrderStatus.MATCHING],
+      })
+      .andWhere('o.workerId IS NULL');
+
+    if (skill) qb.andWhere('o.serviceType = :skill', { skill });
+
+    const orders = await qb.orderBy('o.createdAt', 'DESC').limit(100).getMany();
+    return orders
+      .map((o) => {
+        let meters = Number.MAX_SAFE_INTEGER;
+        if (o.latitude !== null && o.longitude !== null) {
+          meters = Math.round(haversine(lat, lng, o.latitude, o.longitude));
+        }
+        return {
+          id: o.id,
+          orderNo: o.orderNo,
+          serviceType: o.serviceType,
+          summary: (o.description ?? '').slice(0, 60),
+          amount: Number(o.amount),
+          serviceAt: o.serviceAt,
+          address: o.address ? o.address.slice(0, 12) + '…' : null, // 门牌号脱敏，抢单后才解锁
+          meters,
+          distanceText: this.lbs.distance({ lat, lng }, { lat: o.latitude ?? lat, lng: o.longitude ?? lng }).text,
+          tags: [
+            ...(meters <= 1000 ? ['距离很近'] : []),
+            ...(skill && o.serviceType === skill ? ['技能高度匹配'] : []),
+          ],
+        };
+      })
+      .filter((o) => o.meters <= radiusMeters)
+      .sort((a, b) => a.meters - b.meters);
+  }
+
+  /** 智能推荐：硬性过滤（资质/档期/围栏）+ 加权排序 + 推荐理由。 */
+  async recommend(orderId: number) {
+    const order = await this.orders.findOne({ where: { id: orderId } });
+    if (!order) throw new BizException('订单不存在', BizCode.NOT_FOUND);
+    if (!order.latitude || !order.longitude) {
+      throw new BizException('订单缺少服务地址坐标，请先完成地图定位', BizCode.OUT_OF_RANGE);
+    }
+
+    const configured = await this.users.getConfig('lbs_default_radius_m', '5000');
+    const radius = Number(configured ?? 5000);
+    const nearby = await this.workers.findNearby(
+      order.latitude,
+      order.longitude,
+      radius,
+      order.serviceType,
+    );
+
+    return nearby
+      .map((w) => {
+        const skillScore = (w.skills ?? []).includes(order.serviceType) ? 40 : 10;
+        const distanceScore = Math.max(0, 30 - (w.meters / 1000) * 3);
+        const ratingScore = Math.min(30, w.rating * 6);
+        return {
+          workerId: w.id,
+          name: w.name,
+          rating: w.rating,
+          distanceText: w.distanceText,
+          score: Math.round(skillScore + distanceScore + ratingScore),
+          reasons: [
+            ...(skillScore === 40 ? ['技能高度匹配'] : []),
+            ...(w.meters <= 1000 ? ['距离很近'] : []),
+            ...(w.rating >= 4.8 ? ['历史评分高'] : []),
+          ],
+        };
+      })
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+  }
+
+  /** 抢单：前端防抖 + 后端档期校验 + 防囤单 + 事务保证不超卖。 */
+  async accept(orderId: number, workerId: number) {
+    const maxConcurrent = Number(
+      (await this.users.getConfig('max_concurrent_orders', '5')) ?? 5,
+    );
+    return this.orders.manager.transaction(async (manager) => {
+      const order = await manager.findOne(Order, { where: { id: orderId } });
+      if (!order) throw new BizException('订单不存在', BizCode.NOT_FOUND);
+      if (order.workerId) throw new BizException('手慢了，该订单已被其他师傅接走', BizCode.GRAB_FAILED);
+      if (![OrderStatus.PAID, OrderStatus.MATCHING].includes(order.status)) {
+        throw new BizException('订单当前状态不可接单', BizCode.ORDER_STATE);
+      }
+
+      if (order.serviceAt) {
+        const conflict = await manager
+          .createQueryBuilder(Order, 'o')
+          .where('o.workerId = :workerId', { workerId })
+          .andWhere('o.serviceAt = :serviceAt', { serviceAt: order.serviceAt })
+          .andWhere('o.status IN (:...statuses)', {
+            statuses: [OrderStatus.ACCEPTED, OrderStatus.CHECKED_IN, OrderStatus.IN_SERVICE],
+          })
+          .getOne();
+        if (conflict) throw new BizException('该时段已有订单，存在档期冲突', BizCode.ORDER_CONFLICT);
+      }
+
+      const ongoing = await manager
+        .createQueryBuilder(Order, 'o')
+        .where('o.workerId = :workerId', { workerId })
+        .andWhere('o.status IN (:...statuses)', {
+          statuses: [OrderStatus.ACCEPTED, OrderStatus.CHECKED_IN, OrderStatus.IN_SERVICE],
+        })
+        .getCount();
+      if (ongoing >= maxConcurrent) {
+        throw new BizException(`进行中订单已达上限 ${maxConcurrent} 单，请先完成已有订单`, BizCode.GRAB_FAILED);
+      }
+
+      order.workerId = workerId;
+      order.status = OrderStatus.ACCEPTED;
+      await manager.save(order);
+      return this.serialize(order);
+    });
+  }
+
+  /** 上门签到：LBS 强校验，围栏半径从 DB 配置读取。 */
+  async checkIn(orderId: number, workerId: number, lat: number, lng: number) {
+    const order = await this.orders.findOne({ where: { id: orderId } });
+    if (!order) throw new BizException('订单不存在', BizCode.NOT_FOUND);
+    if (order.workerId !== workerId) throw new BizException('不是你的订单', BizCode.FORBIDDEN);
+    if (order.status !== OrderStatus.ACCEPTED) {
+      throw new BizException('当前状态不能签到', BizCode.ORDER_STATE);
+    }
+    if (order.latitude === null || order.longitude === null) {
+      throw new BizException('订单缺少服务地址坐标', BizCode.OUT_OF_RANGE);
+    }
+    const fence = await this.lbs.checkFence(
+      { lat, lng },
+      { lat: order.latitude, lng: order.longitude },
+    );
+    order.status = OrderStatus.CHECKED_IN;
+    order.checkedInAt = new Date();
+    await this.orders.save(order);
+    return { ...fence, status: order.status };
+  }
+
+  async startService(orderId: number, workerId: number) {
+    const order = await this.orders.findOne({ where: { id: orderId } });
+    if (!order || order.workerId !== workerId) throw new BizException('订单不存在', BizCode.FORBIDDEN);
+    order.status = OrderStatus.IN_SERVICE;
+    await this.orders.save(order);
+    return this.serialize(order);
+  }
+
+  /** 用户验收：验收通过后触发资金结算（结算模块消费此状态）。 */
+  async complete(orderId: number, customerId: number) {
+    const order = await this.orders.findOne({ where: { id: orderId } });
+    if (!order || order.customerId !== customerId) throw new BizException('订单不存在', BizCode.FORBIDDEN);
+    if (![OrderStatus.CHECKED_IN, OrderStatus.IN_SERVICE, OrderStatus.PENDING_ACCEPTANCE].includes(order.status)) {
+      throw new BizException('当前状态不能验收', BizCode.ORDER_STATE);
+    }
+    order.status = OrderStatus.COMPLETED;
+    order.completedAt = new Date();
+    order.paymentStatus = PaymentStatus.SETTLED;
+    await this.orders.save(order);
+    return this.serialize(order);
+  }
+
+  async listCustomer(customerId: number) {
+    return this.orders.find({ where: { customerId }, order: { createdAt: 'DESC' }, take: 50 });
+  }
+
+  async listWorker(workerId: number) {
+    return this.orders.find({ where: { workerId }, order: { createdAt: 'DESC' }, take: 50 });
+  }
+
+  async detail(id: number) {
+    const order = await this.orders.findOne({ where: { id } });
+    if (!order) throw new BizException('订单不存在', BizCode.NOT_FOUND);
+    return this.serialize(order);
+  }
+
+  private serialize(o: Order) {
+    return {
+      id: o.id,
+      orderNo: o.orderNo,
+      type: o.type,
+      serviceType: o.serviceType,
+      description: o.description,
+      amount: Number(o.amount),
+      status: o.status,
+      paymentStatus: o.paymentStatus,
+      serviceAt: o.serviceAt,
+      address: o.address,
+      workerId: o.workerId,
+      grid: o.latitude && o.longitude ? geoHash(o.latitude, o.longitude) : null,
+      createdAt: o.createdAt,
+    };
+  }
+}

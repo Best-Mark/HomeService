@@ -1,0 +1,89 @@
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Request } from 'express';
+import { WorkersService } from '../workers/workers.service';
+import { CheckInDto, CreateOrderDto, HallQuery } from './dto/order.dto';
+import { OrdersService } from './orders.service';
+
+interface AuthedRequest extends Request {
+  user: { id: number };
+}
+
+@ApiTags('订单')
+@Controller('orders')
+export class OrdersController {
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly workers: WorkersService,
+  ) {}
+
+  @Post('retail')
+  @ApiOperation({ summary: '路径A：标准商城下单' })
+  createRetail(@Req() req: AuthedRequest, @Body() dto: CreateOrderDto) {
+    return this.orders.createRetail(req.user.id, { ...dto, serviceAt: dto.serviceAt ? new Date(dto.serviceAt) : undefined });
+  }
+
+  @Post('lead')
+  @ApiOperation({ summary: '路径B：发布个性化用工需求（线索撮合）' })
+  publishLead(@Req() req: AuthedRequest, @Body() dto: CreateOrderDto) {
+    return this.orders.publishLead(req.user.id, { ...dto, serviceAt: dto.serviceAt ? new Date(dto.serviceAt) : undefined });
+  }
+
+  @Get('hall')
+  @ApiOperation({ summary: '师傅抢单大厅（按距离筛选，地址脱敏）' })
+  async hall(@Req() req: AuthedRequest, @Query() q: HallQuery) {
+    const worker = await this.workers.me(req.user.id);
+    return this.orders.hall(worker.id, q.lat, q.lng, q.radius, q.skill);
+  }
+
+  @Get('mine')
+  @ApiOperation({ summary: '我下的单' })
+  mine(@Req() req: AuthedRequest) {
+    return this.orders.listCustomer(req.user.id);
+  }
+
+  @Get('worker/mine')
+  @ApiOperation({ summary: '我接的单' })
+  workerMine(@Req() req: AuthedRequest) {
+    return this.workers.me(req.user.id).then((w) => this.orders.listWorker(w.id));
+  }
+
+  @Get(':id/recommend')
+  @ApiOperation({ summary: '智能匹配推荐（带推荐理由）' })
+  recommend(@Param('id') id: number) {
+    return this.orders.recommend(Number(id));
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: '订单详情' })
+  detail(@Param('id') id: number) {
+    return this.orders.detail(Number(id));
+  }
+
+  @Post(':id/accept')
+  @ApiOperation({ summary: '抢单（档期校验 + 防囤单）' })
+  async accept(@Req() req: AuthedRequest, @Param('id') id: number) {
+    const worker = await this.workers.me(req.user.id);
+    return this.orders.accept(Number(id), worker.id);
+  }
+
+  @Post(':id/check-in')
+  @ApiOperation({ summary: '上门签到（LBS 围栏强校验）' })
+  async checkIn(@Req() req: AuthedRequest, @Param('id') id: number, @Body() dto: CheckInDto) {
+    const worker = await this.workers.me(req.user.id);
+    return this.orders.checkIn(Number(id), worker.id, dto.lat, dto.lng);
+  }
+
+  @Post(':id/start')
+  @ApiOperation({ summary: '开始服务' })
+  async start(@Req() req: AuthedRequest, @Param('id') id: number) {
+    const worker = await this.workers.me(req.user.id);
+    return this.orders.startService(Number(id), worker.id);
+  }
+
+  @Post(':id/complete')
+  @ApiOperation({ summary: '用户验收完成' })
+  complete(@Req() req: AuthedRequest, @Param('id') id: number) {
+    return this.orders.complete(Number(id), req.user.id);
+  }
+}
