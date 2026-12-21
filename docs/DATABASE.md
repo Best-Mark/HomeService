@@ -66,9 +66,15 @@ key + value + description。启动自愈 INSERT OR IGNORE，后台可改。
 
 - 唯一索引：users.username/openid/unionid/phoneHash、certificates.code、workers.userId/certificateCode、orders.orderNo、system_configs.key
 - 普通索引：orders.customerId/workerId、settlements.orderId/workerId、certificates.traineePhoneHash
+- 复合索引（经版本化迁移登记）：orders(status,createdAt) / orders(customerId,status) / orders(workerId,status) / workers(status,locationUpdatedAt) / system_logs(kind,createdAt)
 - decimal 用于金额，禁止用 float（精度）
 
 ## 迁移策略
 
 - 开发：`DB_SYNCHRONIZE=true`，TypeORM 自动建表改表
-- 生产：`DB_SYNCHRONIZE=false`，用 `typeorm migration:generate` + `migration:run`，改表走幂等（IF NOT EXISTS / addColumnIfMissing 语义）
+- 生产：`DB_SYNCHRONIZE=false`，结构演进走**版本化迁移** `server/src/database/migrations/schema-migrations.ts`：
+  - 每条变更登记在 `schema_migrations` 表（id / grp / descr / status / duration_ms / error / applied_at），可审计
+  - 迁移函数自身幂等（缺列才补、缺索引才建），返回 `{ changed }`；`applied`=本次真变更，`present`=历史已存在补登记，`failed`=下次自动重试
+  - 迁移 id 发布后不可改名，新增只允许追加到数组末尾
+  - 入口两个：启动自愈（SelfHealService）自动执行；CLI `npm run build:server && npm run migrate [status]`
+  - SQLite / MySQL 双兼容（information_schema / PRAGMA 分支探测）

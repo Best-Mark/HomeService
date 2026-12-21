@@ -43,6 +43,10 @@ home_service/
 │   ├── alipay/      # 支付宝小程序原生（预留）
 │   └── douyin/      # 抖音小程序原生（预留）
 ├── admin/           # 运营后台 Vue3 + Vite
+├── deploy/          # Git 自动上线发布链（deploy-git / deploy-server / check-remote / server-init-git / project.json）
+├── .githooks/       # pre-push 推送归属校验（一项目一名一钥）
+├── nginx-proxy.conf # Nginx 反代参考配置（index.html 必须 no-cache）
+├── package.json     # monorepo 根（npm workspaces + 统一脚本）
 └── docs/            # 架构/数据库/API 文档
 ```
 
@@ -96,23 +100,56 @@ npm run dev
 
 1. `server/.env`：`DB_TYPE=mysql` + 填 MySQL 连接信息 + `DB_SYNCHRONIZE=false`（改用 migration）
 2. `server/.env`：替换 `JWT_SECRET`、配置微信支付/地图/虚拟号密钥
-3. `admin/.env`：`VITE_API_BASE` 指向生产 API
-4. `client/.env`：`VITE_API_BASE` 指向生产 HTTPS 域名（构建期注入，源码零写死）
-5. `miniapp/wechat/config/index.js`：`API_BASE` 指向生产 HTTPS 域名 + 小程序后台配置合法域名
-6. 微信支付回调、地图 key、虚拟号需在各自平台开通
-7. 后台「系统更新」：`UPDATE_ENABLED=true` + 配 `UPDATE_TOKEN`（随机强令牌）+ `UPDATE_REPO`（owner/repo）；用 pm2 托管进程（`pm2 start server/dist/main.js --name home-service`）以支持零停机 reload
+3. 执行结构迁移：`npm run build:server && npm run migrate`（存量库补列/补索引，见下文「数据库迁移」）
+4. `admin/.env`：`VITE_API_BASE` 指向生产 API
+5. `client/.env`：`VITE_API_BASE` 指向生产 HTTPS 域名（构建期注入，源码零写死）
+6. `miniapp/wechat/config/index.js`：`API_BASE` 指向生产 HTTPS 域名 + 小程序后台配置合法域名
+7. 微信支付回调、地图 key、虚拟号需在各自平台开通
+8. 后台「系统更新」：`UPDATE_ENABLED=true` + 配 `UPDATE_TOKEN`（随机强令牌）+ `UPDATE_REPO`（owner/repo）；用 pm2 托管进程（`pm2 start server/dist/main.js --name home-service`）以支持零停机 reload
 
 ## 自愈与系统更新
 
 ### 自愈（自动 + 手动）
 后端 `SelfHealService` 在**启动、每 30 分钟、后台手动**三个时机执行同一套幂等修复，只补缺失、绝不覆盖已改配置：
 - DB 连通性、9 张核心表结构自检（缺表由 synchronize 补或提示跑 migration）
+- 版本化结构迁移（`schema_migrations`，与 `npm run migrate` 共用同一模块，失败项下次自动重试）
 - 管理员账号、种子配置幂等补齐
 - 运行态配置快照（`server/data/runtime-config.json`）缺失时从 DB 回写
 - 超 24h 卡单记录待运营处理；超 7 天未更新的接单师傅置休息，防虚假派单
 - 每步 try/catch + 日志留痕（`system_logs` 表），任何一步失败不拖垮主流程
 
 后台「自愈状态」页可查看最近自愈结果、各检查项明细、系统事件日志，并手动触发。
+
+### 数据库迁移（版本化，可审计）
+补列/补索引/数据回填统一登记在 `schema_migrations` 表（id / 分组 / 说明 / 状态 / 耗时 / 错误 / 时间），
+SQLite / MySQL 双兼容。规则：迁移 id 发布后不可改名；新增只能追加到
+`server/src/database/migrations/schema-migrations.ts` 数组末尾；每条迁移自身幂等并返回
+`{ changed }`；失败项记 `failed` 不算完成，下次启动自动重试。
+
+```bash
+npm run build:server && npm run migrate           # 执行待应用迁移（幂等）
+npm run build:server && npm run migrate status    # 查看当前迁移状态
+```
+
+启动自愈也会自动执行同一套迁移，存量库升级无需人工介入。
+
+### 发布链（Git 自动上线，借鉴 MShop）
+本地一键发布 → `release` 分支 → 服务器每分钟自动拉取上线：
+
+```bash
+npm run deploy                    # 构建三端 → 重放发布物 → push origin release
+npm run deploy -- 修复说明         # 带发布说明（进 commit message）
+npm run deploy -- --skip-build 说明 # 跳过构建（用现有 dist）
+npm run deploy -- --no-push        # 只本地提交 release，不推送（联调/演练）
+npm run check:git                  # 推送归属校验（一项目一名一钥）
+npm run hooks:install              # 安装 pre-push 钩子（每台机器一次）
+```
+
+- 发布物 = client/dist + admin/dist + server/src + server/dist（预编译，服务器不构建）+ miniapp 源码 + deploy-server.sh + project.json；绝不入库 node_modules/uploads/.env/data/日志。
+- 服务器一次性接入：`GIT_DEPLOY_URL=git@github.com:<owner>/<repo>.git bash deploy/server-init-git.sh /www/wwwroot/站点目录`，之后 cron 每分钟拉取：有更新 → 依赖指纹变了先 `npm ci`（失败自动回滚 node_modules 且不重启）→ server 代码/依赖变了才 `pm2 restart home-service`（纯静态免重启）→ `/health` 健康检查。
+- 部署脚本带并发锁、CRLF 自修复、fetch 连续失败告警、崩溃循环兜底停进程、日志轮转。
+- 远端归属校验：`deploy/project.json` 登记 `repo`（owner/repo）后启用强校验（防「钥匙路由配错 → 静默停更」事故）；未登记时告警放行（fail-open）。
+- Nginx 反代参考 `nginx-proxy.conf`：注意 `location = /index.html` 精确匹配 no-cache（三个坑见文件内注释）。
 
 ### 系统更新（后台）
 后台「系统更新」页：检查远端版本（GitHub releases，8s 超时）→ 输入 `UPDATE_TOKEN` 确认 → 执行流水线：
