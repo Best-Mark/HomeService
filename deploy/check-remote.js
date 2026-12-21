@@ -162,9 +162,13 @@ function main() {
     notes.push(`远端归属正确：${parsed.slug}（主机 ${parsed.host}）`);
   }
 
-  // ② 这台机器出示的钥匙必须属于本项目
+  // ② 这台机器出示的钥匙必须属于本项目（仅 SSH 远端适用）
+  //    HTTPS 远端走 token 凭据，没有 SSH 钥匙路由可验，跳过本项（仓库归属①仍生效）。
+  const isHttps = /^https?:\/\//i.test(url);
   if (hasFlag('--skip-identity')) {
     warnings.push('已用 --skip-identity 跳过钥匙归属校验（仅应急，不要当成常规做法）');
+  } else if (isHttps) {
+    notes.push('HTTPS 远端（token 凭据），跳过 SSH 钥匙归属校验');
   } else {
     const id = sshIdentity(parsed.host);
     if (id.kind === 'deploy-key') {
