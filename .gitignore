@@ -1,29 +1,12 @@
-# 依赖
+# 家政服务平台 服务器 release 分支专用(由 deploy/deploy-git.js 维护)
+# —— 绝不入库: 运行态 / 敏感配置 / 依赖 / 日志 ——
 node_modules/
-
-# 构建产物
-dist/
-
-# 环境与敏感配置
+uploads/
+data/
 .env
 .env.*
 !.env.example
-
-# 运行态 / 数据 / 上传 / 日志
-data/
-server/data/
-server/uploads/
-uploads/
 *.log
-logs/
-
-# 测试与覆盖率
-coverage/
-
-# 发布链暂存与服务器运行目录
-.stage-release/
 .deploy/
-
-# 系统杂物
-.DS_Store
 Thumbs.db
+.DS_Store

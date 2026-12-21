@@ -1,0 +1,143 @@
+import { Repository } from 'typeorm';
+import { OrderStatus, OrderType, PaymentStatus } from '../../common/constants';
+import { LbsService } from '../lbs/lbs.service';
+import { UsersService } from '../users/users.service';
+import { WorkersService } from '../workers/workers.service';
+import { Order } from './entities/order.entity';
+export interface CreateRetailInput {
+    serviceType: string;
+    description?: string;
+    amount: number;
+    serviceAt?: Date;
+    durationHours?: number;
+    address?: string;
+    latitude?: number;
+    longitude?: number;
+    attachments?: string[];
+}
+export declare class OrdersService {
+    private readonly orders;
+    private readonly lbs;
+    private readonly users;
+    private readonly workers;
+    constructor(orders: Repository<Order>, lbs: LbsService, users: UsersService, workers: WorkersService);
+    createRetail(customerId: number, dto: CreateRetailInput): Promise<{
+        id: number;
+        orderNo: string;
+        type: OrderType;
+        serviceType: string;
+        description: string;
+        amount: number;
+        status: OrderStatus;
+        paymentStatus: PaymentStatus;
+        serviceAt: Date;
+        address: string;
+        workerId: number;
+        grid: string;
+        createdAt: Date;
+    }>;
+    publishLead(customerId: number, dto: CreateRetailInput): Promise<{
+        id: number;
+        orderNo: string;
+        type: OrderType;
+        serviceType: string;
+        description: string;
+        amount: number;
+        status: OrderStatus;
+        paymentStatus: PaymentStatus;
+        serviceAt: Date;
+        address: string;
+        workerId: number;
+        grid: string;
+        createdAt: Date;
+    }>;
+    hall(workerId: number, lat: number, lng: number, radiusMeters?: number, skill?: string): Promise<{
+        id: number;
+        orderNo: string;
+        serviceType: string;
+        summary: string;
+        amount: number;
+        serviceAt: Date;
+        address: string;
+        meters: number;
+        distanceText: string;
+        tags: string[];
+    }[]>;
+    recommend(orderId: number): Promise<{
+        workerId: number;
+        name: string;
+        rating: number;
+        distanceText: string;
+        score: number;
+        reasons: string[];
+    }[]>;
+    accept(orderId: number, workerId: number): Promise<{
+        id: number;
+        orderNo: string;
+        type: OrderType;
+        serviceType: string;
+        description: string;
+        amount: number;
+        status: OrderStatus;
+        paymentStatus: PaymentStatus;
+        serviceAt: Date;
+        address: string;
+        workerId: number;
+        grid: string;
+        createdAt: Date;
+    }>;
+    checkIn(orderId: number, workerId: number, lat: number, lng: number): Promise<{
+        status: OrderStatus.CHECKED_IN;
+        ok: boolean;
+        meters: number;
+        radius: number;
+    }>;
+    startService(orderId: number, workerId: number): Promise<{
+        id: number;
+        orderNo: string;
+        type: OrderType;
+        serviceType: string;
+        description: string;
+        amount: number;
+        status: OrderStatus;
+        paymentStatus: PaymentStatus;
+        serviceAt: Date;
+        address: string;
+        workerId: number;
+        grid: string;
+        createdAt: Date;
+    }>;
+    complete(orderId: number, customerId: number): Promise<{
+        id: number;
+        orderNo: string;
+        type: OrderType;
+        serviceType: string;
+        description: string;
+        amount: number;
+        status: OrderStatus;
+        paymentStatus: PaymentStatus;
+        serviceAt: Date;
+        address: string;
+        workerId: number;
+        grid: string;
+        createdAt: Date;
+    }>;
+    listCustomer(customerId: number): Promise<Order[]>;
+    listWorker(workerId: number): Promise<Order[]>;
+    detail(id: number): Promise<{
+        id: number;
+        orderNo: string;
+        type: OrderType;
+        serviceType: string;
+        description: string;
+        amount: number;
+        status: OrderStatus;
+        paymentStatus: PaymentStatus;
+        serviceAt: Date;
+        address: string;
+        workerId: number;
+        grid: string;
+        createdAt: Date;
+    }>;
+    private serialize;
+}
