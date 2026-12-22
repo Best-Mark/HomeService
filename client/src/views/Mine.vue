@@ -27,6 +27,7 @@
     <div class="card menu-card rise rise-2">
       <button class="menu-item" @click="toast('企业/机构入驻即将开放')"><span class="menu-icon">🏢</span><span>企业/机构入驻</span><span class="soon">即将开放</span><span class="chev">›</span></button>
       <button class="menu-item" @click="router.push('/orders')"><span class="menu-icon">⭐</span><span>我的评价</span><span class="soon">在订单中查看</span><span class="chev">›</span></button>
+      <button v-if="auth.isLogged" class="menu-item" @click="router.push('/favorites')"><span class="menu-icon">☆</span><span>我的关注</span><span class="chev">›</span></button>
       <button class="menu-item" @click="toast('联系客服：400-XXX-XXXX')"><span class="menu-icon">💬</span><span>联系客服</span><span class="chev">›</span></button>
       <template v-if="auth.isWorker">
         <button class="menu-item" @click="moreOpen = !moreOpen"><span class="menu-icon">⋯</span><span>更多</span><span class="chev" :class="{ open: moreOpen }">›</span></button>

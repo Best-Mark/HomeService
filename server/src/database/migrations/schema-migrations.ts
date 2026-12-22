@@ -467,6 +467,99 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
       return { changed: a.changed || b.changed };
     },
   },
+  {
+    id: 'orders.columns.direct_assign',
+    grp: 'orders',
+    descr: '指定师傅撮合：撮合方式/指定师傅/指定状态/确认与决策截止时间',
+    run: async (ctx) => {
+      const cols = [
+        ['assignMode', 'ALTER TABLE orders ADD COLUMN assignMode TINYINT NOT NULL DEFAULT 0'],
+        ['preferredWorkerId', 'ALTER TABLE orders ADD COLUMN preferredWorkerId INT NULL'],
+        ['directState', 'ALTER TABLE orders ADD COLUMN directState TINYINT NOT NULL DEFAULT 0'],
+        ['decisionDeadline', 'ALTER TABLE orders ADD COLUMN decisionDeadline DATETIME NULL'],
+        ['directConfirmDeadline', 'ALTER TABLE orders ADD COLUMN directConfirmDeadline DATETIME NULL'],
+      ] as const;
+      let changed = false;
+      for (const [column, sql] of cols) {
+        const result = await addColumnIfMissing('orders', column, sql)(ctx);
+        changed = changed || result.changed;
+      }
+      const idx = await addIndexIfMissing('orders', 'idx_orders_preferred_worker', ['preferredWorkerId'])(ctx);
+      return { changed: changed || idx.changed };
+    },
+  },
+  {
+    id: 'payment.table.refund_records',
+    grp: 'payment',
+    descr: '退款幂等记录：每单每原因唯一键，网关未接入时留待复核线索',
+    run: async (ctx) => {
+      if (await tableExists(ctx, 'refund_records')) return { changed: false };
+      if (ctx.isMysql) {
+        await ctx.dataSource.query(`
+          CREATE TABLE refund_records (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            idempotencyKey VARCHAR(64) NOT NULL,
+            orderNo VARCHAR(64) NOT NULL,
+            amount DECIMAL(12,2) NOT NULL,
+            reason VARCHAR(64) NOT NULL,
+            status VARCHAR(32) NOT NULL DEFAULT 'PENDING_GATEWAY',
+            detail TEXT NULL,
+            createdAt DATETIME NOT NULL,
+            UNIQUE KEY uk_refund_idempotency (idempotencyKey),
+            KEY idx_refund_order (orderNo)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `);
+      } else {
+        await ctx.dataSource.query(`
+          CREATE TABLE refund_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            idempotencyKey VARCHAR(64) NOT NULL,
+            orderNo VARCHAR(64) NOT NULL,
+            amount VARCHAR(20) NOT NULL,
+            reason VARCHAR(64) NOT NULL,
+            status VARCHAR(32) NOT NULL DEFAULT 'PENDING_GATEWAY',
+            detail TEXT NULL,
+            createdAt DATETIME NOT NULL,
+            CONSTRAINT uk_refund_idempotency UNIQUE (idempotencyKey)
+          )
+        `);
+        await ctx.dataSource.query('CREATE INDEX IF NOT EXISTS idx_refund_order ON refund_records (orderNo)');
+      }
+      return { changed: true };
+    },
+  },
+  {
+    id: 'workers.table.favorites',
+    grp: 'workers',
+    descr: 'C 端关注师傅关系：一用户一师傅唯一，仅本人可见关注列表',
+    run: async (ctx) => {
+      if (await tableExists(ctx, 'worker_favorites')) return { changed: false };
+      if (ctx.isMysql) {
+        await ctx.dataSource.query(`
+          CREATE TABLE worker_favorites (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            userId INT NOT NULL,
+            workerId INT NOT NULL,
+            createdAt DATETIME NOT NULL,
+            UNIQUE KEY uk_favorite_user_worker (userId, workerId),
+            KEY idx_favorite_worker (workerId)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `);
+      } else {
+        await ctx.dataSource.query(`
+          CREATE TABLE worker_favorites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            userId INTEGER NOT NULL,
+            workerId INTEGER NOT NULL,
+            createdAt DATETIME NOT NULL,
+            CONSTRAINT uk_favorite_user_worker UNIQUE (userId, workerId)
+          )
+        `);
+        await ctx.dataSource.query('CREATE INDEX IF NOT EXISTS idx_favorite_worker ON worker_favorites (workerId)');
+      }
+      return { changed: true };
+    },
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────

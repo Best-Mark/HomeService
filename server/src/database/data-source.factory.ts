@@ -1,6 +1,7 @@
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { Company } from '../modules/companies/entities/company.entity';
 import { Order } from '../modules/orders/entities/order.entity';
+import { RefundRecord } from '../modules/payment/entities/refund-record.entity';
 import { Review } from '../modules/reviews/entities/review.entity';
 import { Settlement } from '../modules/settlement/entities/settlement.entity';
 import { SystemLog } from '../modules/system/entities/system-log.entity';
@@ -12,6 +13,7 @@ import { WithdrawalAccount } from '../modules/withdrawals/entities/withdrawal-ac
 import { Withdrawal } from '../modules/withdrawals/entities/withdrawal.entity';
 import { WorkerService } from '../modules/worker-services/entities/worker-service.entity';
 import { Worker } from '../modules/workers/entities/worker.entity';
+import { WorkerFavorite } from '../modules/workers/entities/worker-favorite.entity';
 
 /**
  * DataSource 配置唯一入口：
@@ -35,6 +37,7 @@ export interface DbSettings {
 const entities = [
   Company,
   Order,
+  RefundRecord,
   Review,
   Settlement,
   SystemLog,
@@ -46,6 +49,7 @@ const entities = [
   Withdrawal,
   WorkerService,
   Worker,
+  WorkerFavorite,
 ];
 
 export function buildDataSourceOptions(db: DbSettings): DataSourceOptions {

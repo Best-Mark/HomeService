@@ -47,6 +47,23 @@ export enum OrderStatus {
   EXPIRED = 10,
 }
 
+/** 撮合方式：抢单（无指定）/ 指定师傅（预填 workerId，不进抢单大厅）。 */
+export enum AssignMode {
+  GRAB = 0,
+  DIRECT = 1,
+}
+
+/**
+ * 指定单状态机：师傅确认前 → 待用户决策（拒绝/超时）→ 确认接单。
+ * 用独立字段表达，避免污染 OrderStatus 的接单/服务状态流转。
+ */
+export enum DirectState {
+  NONE = 0,
+  PENDING_CONFIRM = 1,
+  AWAITING_DECISION = 2,
+  CONFIRMED = 3,
+}
+
 export enum PaymentStatus {
   PENDING = 0,
   ESCROWED = 1,

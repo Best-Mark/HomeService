@@ -8,6 +8,7 @@ const mainRoutes: RouteRecordRaw[] = [
   { path: '/discover', name: 'Discover', component: () => import('@/views/Discover.vue'), meta: { title: '找师傅' } },
   { path: '/publish', name: 'Publish', component: () => import('@/views/Publish.vue'), meta: { title: '发布需求' } },
   { path: '/orders', name: 'Orders', component: () => import('@/views/Orders.vue'), meta: { title: '订单' } },
+  { path: '/favorites', name: 'Favorites', component: () => import('@/views/Favorites.vue'), meta: { title: '我的关注' } },
   { path: '/mine', name: 'Mine', component: () => import('@/views/Mine.vue'), meta: { title: '我的' } },
 ];
 

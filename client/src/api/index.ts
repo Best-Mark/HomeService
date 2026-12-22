@@ -84,6 +84,17 @@ export const api = {
   reportLocation: (lat: number, lng: number) => http.post('/workers/location', { lat, lng }),
   nearbyWorkers: (lat: number, lng: number, radius = 5000, skill?: string) =>
     http.get('/workers/nearby', { lat, lng, radius, skill }, { headers: { 'X-Silent-Auth': '1' } }),
+  favoriteWorker: (workerId: number) => http.post(`/workers/favorites/${workerId}`),
+  unfavoriteWorker: (workerId: number) => http.del(`/workers/favorites/${workerId}`),
+  myFavorites: () => http.get('/workers/favorites/mine'),
+  favoriteStatus: (workerId: number) => http.get(`/workers/favorites/${workerId}/status`),
+
+  // 指定师傅
+  directInbox: () => http.get('/orders/direct/inbox'),
+  directDecision: (id: number, action: 'confirm' | 'reject') =>
+    http.post(`/orders/direct/${id}/decision`, { action }),
+  decideOrder: (id: number, action: 'rematch' | 'republish') =>
+    http.post(`/orders/${id}/decide`, { action }),
 
   // 订单
   createOrder: (data: any) => http.post('/orders/retail', data),

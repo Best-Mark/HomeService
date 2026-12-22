@@ -225,6 +225,8 @@ export class UsersService {
       { key: 'withdraw_daily_limit', value: '3', description: '师傅每日提现次数上限' },
       { key: 'order_auto_confirm_hours', value: '24', description: '待验收订单超时自动确认（小时）' },
       { key: 'lead_ttl_hours', value: '72', description: '发布需求默认有效期（小时），到期未接单自动下架' },
+      { key: 'direct_confirm_hours', value: '2', description: '指定师傅确认订单超时（小时），超时转用户决策' },
+      { key: 'direct_decision_hours', value: '2', description: '指定单被拒/超时后用户决策超时（小时），不选则自动取消退款' },
     ];
     for (const seed of seeds) {
       const exists = await this.configs.findOne({ where: { key: seed.key } });

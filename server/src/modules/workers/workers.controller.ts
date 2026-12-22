@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
@@ -96,5 +96,35 @@ export class WorkersController {
   @ApiOperation({ summary: '附近可接单师傅（地图找人/调度用）' })
   nearby(@Query() q: NearbyQuery) {
     return this.workers.findNearby(q.lat, q.lng, q.radius, q.skill);
+  }
+
+  @Post('favorites/:workerId')
+  @ApiOperation({ summary: '关注师傅（幂等）' })
+  favorite(@Req() req: AuthedRequest, @Param('workerId') workerId: number) {
+    return this.workers.favorite(req.user.id, Number(workerId));
+  }
+
+  @Delete('favorites/:workerId')
+  @ApiOperation({ summary: '取消关注师傅（幂等）' })
+  unfavorite(@Req() req: AuthedRequest, @Param('workerId') workerId: number) {
+    return this.workers.unfavorite(req.user.id, Number(workerId));
+  }
+
+  @Get('favorites/mine')
+  @ApiOperation({ summary: '我关注的师傅列表（仅本人可见）' })
+  myFavorites(@Req() req: AuthedRequest) {
+    return this.workers.myFavorites(req.user.id);
+  }
+
+  @Get('favorites/:workerId/status')
+  @ApiOperation({ summary: '是否已关注 + 师傅粉丝数' })
+  favoriteStatus(@Req() req: AuthedRequest, @Param('workerId') workerId: number) {
+    return this.workers.favoriteStatus(req.user.id, Number(workerId));
+  }
+
+  @Get('favorites/:workerId/fans')
+  @ApiOperation({ summary: '师傅粉丝数（公开数字）' })
+  fansCount(@Param('workerId') workerId: number) {
+    return this.workers.fansCount(Number(workerId));
   }
 }

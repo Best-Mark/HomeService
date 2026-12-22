@@ -8,6 +8,7 @@
 
     <div class="tabs rise">
       <button :class="{ active: tab === 'mine' }" @click="tab = 'mine'">我的订单</button>
+      <button :class="{ active: tab === 'direct' }" @click="tab = 'direct'; loadDirect()">指定邀请</button>
       <button :class="{ active: tab === 'hall' }" @click="tab = 'hall'; loadHall()">抢单大厅</button>
     </div>
 
@@ -23,15 +24,15 @@
 
     <div class="card rise rise-1">
       <div class="row between">
-        <div class="section-title" style="margin:0">{{ tab === 'mine' ? '接单进度' : '附近需求' }}</div>
-        <button class="link" :disabled="loading" @click="tab === 'mine' ? loadMine() : loadHall()">
+        <div class="section-title" style="margin:0">{{ tab === 'mine' ? '接单进度' : tab === 'direct' ? '客户指定给你的需求' : '附近需求' }}</div>
+        <button class="link" :disabled="loading" @click="refresh">
           {{ loading ? '刷新中…' : '刷新' }}
         </button>
       </div>
 
       <div v-if="loading" class="empty">正在加载订单…</div>
       <div v-else-if="!list.length" class="empty">
-        {{ tab === 'mine' ? '还没有接到订单，去抢单大厅看看' : '附近暂时没有可抢订单' }}
+        {{ tab === 'mine' ? '还没有接到订单，去抢单大厅看看' : tab === 'direct' ? '暂无指定邀请' : '附近暂时没有可抢订单' }}
       </div>
 
       <div v-for="order in list" :key="order.id" class="order-card">
@@ -59,7 +60,11 @@
         </div>
         <div v-if="order.status === 6" class="muted tiny">已完工待客户验收，收入待结算。</div>
         <div class="actions">
-          <button v-if="tab === 'hall'" class="act primary" :disabled="busyId === order.id" @click="act(order, 'accept')">
+          <template v-if="tab === 'direct'">
+            <button class="act primary" :disabled="busyId === order.id" @click="directAct(order, 'confirm')">确认接单</button>
+            <button class="act" :disabled="busyId === order.id" @click="directAct(order, 'reject')">无法接单</button>
+          </template>
+          <button v-else-if="tab === 'hall'" class="act primary" :disabled="busyId === order.id" @click="act(order, 'accept')">
             立即抢单
           </button>
           <template v-else>
@@ -99,7 +104,7 @@ import { api } from '@/api';
 import BottomSheet from '@/components/BottomSheet.vue';
 import { showConfirm, showToast } from '@/utils/toast';
 
-const tab = ref<'mine' | 'hall'>('mine');
+const tab = ref<'mine' | 'direct' | 'hall'>('mine');
 const hallRadius = ref(5000);
 const radiusOptions = [
   { value: 1000, label: '1km' },
@@ -109,6 +114,7 @@ const radiusOptions = [
   { value: 20000, label: '20km' },
 ];
 const mine = ref<any[]>([]);
+const direct = ref<any[]>([]);
 const hall = ref<any[]>([]);
 const loading = ref(false);
 const busyId = ref<number | null>(null);
@@ -116,7 +122,7 @@ const location = ref({ lat: 0, lng: 0 });
 const recordOpen = ref(false);
 const recordOrder = ref<any>(null);
 
-const list = computed(() => (tab.value === 'mine' ? mine.value : hall.value));
+const list = computed(() => (tab.value === 'mine' ? mine.value : tab.value === 'direct' ? direct.value : hall.value));
 const recordTimeline = computed(() => {
   const o = recordOrder.value;
   if (!o) return [];
@@ -156,6 +162,39 @@ async function loadMine() {
   try { mine.value = await api.workerConsoleOrders(); }
   catch (e) { showToast((e as Error).message || '订单加载失败', 'error'); }
   finally { loading.value = false; }
+}
+
+async function loadDirect() {
+  loading.value = true;
+  try { direct.value = await api.directInbox(); }
+  catch (e) { showToast((e as Error).message || '指定邀请加载失败', 'error'); }
+  finally { loading.value = false; }
+}
+
+function refresh() {
+  if (tab.value === 'mine') return void loadMine();
+  if (tab.value === 'direct') return void loadDirect();
+  return void loadHall();
+}
+
+/** 指定单确认/拒绝：按钮 disabled + busyId 守卫成对防重入。 */
+async function directAct(order: any, action: 'confirm' | 'reject') {
+  if (busyId.value !== null) return;
+  if (action === 'confirm') {
+    const ok = await showConfirm('确认接下这单指定需求？', '确认接单', '确认接单');
+    if (!ok) return;
+  }
+  busyId.value = order.id;
+  try {
+    await api.directDecision(order.id, action);
+    showToast(action === 'confirm' ? '已接单，去我的订单处理' : '已拒绝，客户可继续匹配', 'success');
+    await loadDirect();
+    await loadMine();
+  } catch (e) {
+    showToast((e as Error).message || '操作失败', 'error');
+  } finally {
+    busyId.value = null;
+  }
 }
 
 async function loadHall() {

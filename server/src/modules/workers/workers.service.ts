@@ -9,6 +9,7 @@ import { geoHash, haversine, formatDistance, estimateEtaMinutes } from '../lbs/u
 import { TrainingService } from '../training/training.service';
 import { User } from '../users/entities/user.entity';
 import { Worker } from './entities/worker.entity';
+import { WorkerFavorite } from './entities/worker-favorite.entity';
 import { IdentityAssistService, IdentitySide } from './identity-assist.service';
 import { normalizeIdCard, normalizeRealName } from './identity';
 
@@ -33,6 +34,7 @@ export class WorkersService {
   constructor(
     @InjectRepository(Worker) private readonly workers: Repository<Worker>,
     @InjectRepository(User) private readonly users: Repository<User>,
+    @InjectRepository(WorkerFavorite) private readonly favorites: Repository<WorkerFavorite>,
     private readonly training: TrainingService,
     private readonly config: ConfigService,
     private readonly identityAssist: IdentityAssistService,
@@ -254,6 +256,49 @@ export class WorkersService {
     const worker = await this.workers.findOne({ where: { id } });
     if (!worker) throw new BizException('师傅不存在', BizCode.NOT_FOUND);
     return this.serialize(worker);
+  }
+
+  /** 关注师傅：幂等，重复关注不报错；只能关注存在的师傅档案。 */
+  async favorite(userId: number, workerId: number) {
+    const worker = await this.workers.findOne({ where: { id: workerId } });
+    if (!worker) throw new BizException('师傅不存在', BizCode.NOT_FOUND);
+    const exists = await this.favorites.findOne({ where: { userId, workerId } });
+    if (!exists) {
+      await this.favorites.save(this.favorites.create({ userId, workerId }));
+    }
+    return { workerId, favorited: true, fans: await this.favorites.count({ where: { workerId } }) };
+  }
+
+  /** 取消关注：幂等，未关注也返回成功。 */
+  async unfavorite(userId: number, workerId: number) {
+    await this.favorites.delete({ userId, workerId });
+    return { workerId, favorited: false, fans: await this.favorites.count({ where: { workerId } }) };
+  }
+
+  /** 我关注哪些师傅：只返回本人关注列表，绝不暴露其他用户的关注关系。 */
+  async myFavorites(userId: number) {
+    const rows = await this.favorites.find({ where: { userId }, order: { createdAt: 'DESC' } });
+    if (!rows.length) return [];
+    const ids = rows.map((r) => r.workerId);
+    const workers = await this.workers.findByIds(ids);
+    const byId = new Map(workers.map((w) => [w.id, w]));
+    return rows
+      .map((r) => byId.get(r.workerId))
+      .filter((w): w is Worker => !!w)
+      .map((w) => this.serialize(w));
+  }
+
+  /** 我是否已关注某师傅 + 该师傅粉丝数（公开数字，不含关注人身份）。 */
+  async favoriteStatus(userId: number, workerId: number) {
+    const worker = await this.workers.findOne({ where: { id: workerId } });
+    if (!worker) throw new BizException('师傅不存在', BizCode.NOT_FOUND);
+    const favorited = !!(await this.favorites.findOne({ where: { userId, workerId } }));
+    return { workerId, favorited, fans: await this.favorites.count({ where: { workerId } }) };
+  }
+
+  /** 师傅粉丝数（公开）：只回数字，不涉及关注人列表。 */
+  async fansCount(workerId: number) {
+    return { workerId, fans: await this.favorites.count({ where: { workerId } }) };
   }
 
   /** 敏感字段（身份证密文等）默认 select:false，序列化只给脱敏号与实名状态，绝不回明文/密文。 */

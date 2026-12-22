@@ -57,6 +57,7 @@ export class SelfHealService {
       checks.push(await this.ensureSeedConfigs());
       checks.push(await this.ensureRuntimeSnapshot());
       checks.push(await this.expireLeads());
+      checks.push(await this.expireDirectOrders());
       checks.push(await this.recoverStuckOrders());
       checks.push(await this.autoConfirmAcceptance());
       checks.push(await this.resetStaleWorkers());
@@ -169,6 +170,29 @@ export class SelfHealService {
       return { name: 'runtime_snapshot', status: 'fixed', detail: '磁盘快照缺失，已从 DB 回写' };
     } catch (e) {
       return { name: 'runtime_snapshot', status: 'failed', detail: `快照回写失败：${(e as Error).message}` };
+    }
+  }
+
+  /** 7.5 指定单超时：确认超时转用户决策、决策超时自动取消并登记退款。 */
+  private async expireDirectOrders(): Promise<HealResult['checks'][number]> {
+    try {
+      const rows = await this.orders.expireDirectOrders();
+      const ok = rows.filter((r) => r.ok);
+      const failed = rows.filter((r) => !r.ok);
+      for (const r of failed) {
+        await this.log('warning', `指定单超时处理失败：order=${r.orderId}`, r.message || '', 'order');
+      }
+      if (!rows.length) return { name: 'direct_timeouts', status: 'ok', detail: '无超时指定单' };
+      if (failed.length && !ok.length) {
+        return { name: 'direct_timeouts', status: 'failed', detail: `${failed.length} 笔处理失败` };
+      }
+      return {
+        name: 'direct_timeouts',
+        status: 'fixed',
+        detail: `${ok.length} 笔指定单超时已处理${failed.length ? `，${failed.length} 笔失败下次补` : ''}`,
+      };
+    } catch (e) {
+      return { name: 'direct_timeouts', status: 'failed', detail: (e as Error).message };
     }
   }
 

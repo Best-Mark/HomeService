@@ -3,7 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
 import { SettlementService } from '../settlement/settlement.service';
 import { WorkersService } from '../workers/workers.service';
-import { CheckInDto, CreateOrderDto, HallQuery } from './dto/order.dto';
+import { CheckInDto, CreateOrderDto, DecideDto, DirectDecisionDto, HallQuery } from './dto/order.dto';
 import { OrdersService } from './orders.service';
 
 interface AuthedRequest extends Request {
@@ -48,6 +48,26 @@ export class OrdersController {
   @ApiOperation({ summary: '我接的单' })
   workerMine(@Req() req: AuthedRequest) {
     return this.workers.me(req.user.id).then((w) => this.orders.listWorker(w.id));
+  }
+
+  @Get('direct/inbox')
+  @ApiOperation({ summary: '师傅端：指定给我的待确认订单' })
+  async directInbox(@Req() req: AuthedRequest) {
+    const worker = await this.workers.me(req.user.id);
+    return this.orders.directInbox(worker.id);
+  }
+
+  @Post('direct/:id/decision')
+  @ApiOperation({ summary: '师傅确认/拒绝指定单' })
+  async directDecision(@Req() req: AuthedRequest, @Param('id') id: number, @Body() dto: DirectDecisionDto) {
+    const worker = await this.workers.me(req.user.id);
+    return this.orders.directDecision(Number(id), worker.id, dto.action);
+  }
+
+  @Post(':id/decide')
+  @ApiOperation({ summary: '用户决策：继续撮合 / 重新发布（不重新填）' })
+  decide(@Req() req: AuthedRequest, @Param('id') id: number, @Body() dto: DecideDto) {
+    return this.orders.decide(req.user.id, Number(id), dto.action);
   }
 
   @Get(':id/recommend')

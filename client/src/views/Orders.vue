@@ -31,6 +31,15 @@
           <span v-for="tag in o.tags" :key="tag" class="tag">{{ tag }}</span>
         </div>
 
+        <div v-if="o.directState === 1" class="decision-note">已指定师傅，等待 TA 确认接单</div>
+        <div v-if="o.directState === 2" class="decision-box">
+          <div class="decision-title">师傅暂时无法接单</div>
+          <div class="muted tiny">你可以继续匹配其他师傅，或按原需求重新发布；{{ shortTime(o.decisionDeadline) }} 前不做选择将自动取消并退款。</div>
+          <div class="decision-actions">
+            <button class="btn-primary small" :disabled="busyId === o.id" @click="openDecision(o)">继续撮合 / 重新发布 ›</button>
+          </div>
+        </div>
+
         <div class="actions" v-if="o.status === 6">
           <button class="btn-primary small" :disabled="busyId === o.id" @click="complete(o.id)">确认验收 ›</button>
         </div>
@@ -42,6 +51,19 @@
         </div>
       </div>
     </div>
+
+    <BottomSheet v-model="decisionOpen" title="师傅无法接单，接下来怎么办？">
+      <div class="decision-form">
+        <p class="decision-tip">原需求已为你保留，不用重新填写。</p>
+        <button class="decision-opt" :disabled="decisionBusy" @click="doDecision('rematch')">
+          <strong>继续撮合</strong><small>重新匹配其他师傅，需求有效期重置</small>
+        </button>
+        <button class="decision-opt" :disabled="decisionBusy" @click="doDecision('republish')">
+          <strong>重新发布</strong><small>按原需求新建一单，不重复扣款</small>
+        </button>
+        <p class="muted tiny">若不做选择，超时后本单自动取消并原路退款。</p>
+      </div>
+    </BottomSheet>
 
     <BottomSheet v-model="reviewOpen" title="评价本次服务">
       <div v-if="reviewOrder" class="review-form">
@@ -99,6 +121,10 @@ const reviewRating = ref(0);
 const reviewComment = ref('');
 const reviewSubmitting = ref(false);
 
+const decisionOpen = ref(false);
+const decisionOrder = ref<any>(null);
+const decisionBusy = ref(false);
+
 function decorate(o: any) {
   return { ...o, statusText: statusLabel(o.status) };
 }
@@ -130,6 +156,30 @@ onMounted(load);
 
 function republish(order: any) {
   router.push({ path: '/publish', query: { serviceType: order.serviceType } });
+}
+
+function openDecision(order: any) {
+  if (decisionOpen.value) return;
+  decisionOrder.value = order;
+  decisionOpen.value = true;
+}
+
+/** 决策：弹层按钮 disabled + decisionBusy 守卫成对防重入。 */
+async function doDecision(action: 'rematch' | 'republish') {
+  if (decisionBusy.value || !decisionOrder.value) return;
+  decisionBusy.value = true;
+  try {
+    const res = await api.decideOrder(decisionOrder.value.id, action);
+    showToast(action === 'rematch' ? '已继续为您匹配师傅' : '已按原需求重新发布', 'success');
+    decisionOpen.value = false;
+    decisionOrder.value = null;
+    await load();
+    if (action === 'republish' && res?.order) router.push('/orders');
+  } catch (e) {
+    showToast((e as Error).message || '操作失败', 'error');
+  } finally {
+    decisionBusy.value = false;
+  }
 }
 
 /** 验收按钮成对防重入：disabled + busyId 守卫。 */
@@ -200,4 +250,13 @@ async function submitReview() {
 .review-form textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px; font-size: 14px; resize: none; background: #fff; color: var(--text); }
 .review-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 14px; }
 .review-cancel { border: 0; background: transparent; color: var(--muted); font-size: 14px; }
+.decision-note { margin-top: 12px; padding: 10px 12px; border-radius: var(--r-md); background: #fff8e8; color: #a06d10; font-size: 13px; }
+.decision-box { margin-top: 12px; padding: 12px; border-radius: var(--r-md); background: #fff8e8; border: 1px solid #f0dca0; }
+.decision-title { font-weight: 700; color: #a06d10; margin-bottom: 4px; }
+.decision-actions { margin-top: 10px; }
+.decision-form { padding-bottom: 4px; }
+.decision-tip { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.decision-opt { display: block; width: 100%; text-align: left; border: 1px solid var(--border); border-radius: var(--r-md); background: #fff; padding: 12px; margin-bottom: 10px; }
+.decision-opt strong { display: block; font-size: 14px; color: var(--brand-dark); }
+.decision-opt small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 </style>

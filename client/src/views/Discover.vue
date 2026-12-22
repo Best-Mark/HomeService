@@ -64,27 +64,34 @@
     </div>
 
     <div v-else class="pc-grid">
-      <button
+      <div
         v-for="(w, i) in workers"
         :key="w.id"
         class="card worker-card card-hover rise"
         :class="'rise-' + (i % 6)"
-        @click="chooseWorker(w)"
       >
-        <div class="row between">
-          <div class="row">
-            <span class="avatar avatar-sm">{{ (w.name || '师').slice(0, 1) }}</span>
-            <span class="worker-name">{{ w.name }}</span>
-            <span class="verified">✓ 认证</span>
+        <button class="worker-main" @click="chooseWorker(w)">
+          <div class="row between">
+            <div class="row">
+              <span class="avatar avatar-sm">{{ (w.name || '师').slice(0, 1) }}</span>
+              <span class="worker-name">{{ w.name }}</span>
+              <span class="verified">✓ 认证</span>
+            </div>
+            <span class="pill">⭐ {{ w.rating || '5.0' }} 分 · {{ w.reviewCount || 0 }} 评</span>
           </div>
-          <span class="pill">⭐ {{ w.rating || '5.0' }} 分 · {{ w.reviewCount || 0 }} 评</span>
-        </div>
-        <div class="worker-meta">{{ w.distanceText }} · 预计 {{ w.etaMinutes }} 分钟到达 · 完成 {{ w.completedOrders }} 单</div>
-        <div class="worker-tags">
-          <span v-for="s in w.skills" :key="s" class="tag">{{ s }}</span>
-        </div>
-        <div class="worker-action">选 TA 上门 <span>›</span></div>
-      </button>
+          <div class="worker-meta">{{ w.distanceText }} · 预计 {{ w.etaMinutes }} 分钟到达 · 完成 {{ w.completedOrders }} 单</div>
+          <div class="worker-tags">
+            <span v-for="s in w.skills" :key="s" class="tag">{{ s }}</span>
+          </div>
+          <div class="worker-action">选 TA 上门 <span>›</span></div>
+        </button>
+        <button
+          class="fav-btn"
+          :class="{ on: favored[w.id] }"
+          :disabled="favBusy === w.id"
+          @click="toggleFav(w)"
+        >{{ favored[w.id] ? '★ 已关注' : '☆ 关注' }}</button>
+      </div>
     </div>
 
     <div v-if="!loading && !workers.length" class="empty rise-2">
@@ -104,7 +111,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { api } from '@/api';
+import { api, getToken } from '@/api';
 import { getLocation } from '@/utils/geo';
 import { loadServiceTypes, serviceTypeOptions } from '@/utils/serviceTypes';
 import { showToast } from '@/utils/toast';
@@ -125,6 +132,8 @@ const radiusOptions = [
 ];
 const workers = ref<any[]>([]);
 const loading = ref(true);
+const favored = ref<Record<number, boolean>>({});
+const favBusy = ref<number | null>(null);
 
 async function load() {
   loading.value = true;
@@ -137,6 +146,7 @@ async function load() {
   } finally {
     loading.value = false;
   }
+  void loadFavStatus();
 }
 
 async function loadServices() {
@@ -178,11 +188,51 @@ function openService(s: any) {
   router.push(`/worker-service/${s.promoCode}`);
 }
 
-/** 选师傅 → 带技能预填发布需求，减少重复输入，促成下一步 */
+/** 选师傅 → 真带 workerId + 技能到发布页，下单落为指定单，不再随机抢单。 */
 function chooseWorker(w: any) {
   const first = (w.skills || [])[0] || '';
-  router.push({ path: '/publish', query: first ? { skill: first } : {} });
-  showToast(`已选择 ${w.name}，填写需求后优先为您匹配`, 'success');
+  router.push({
+    path: '/publish',
+    query: { workerId: String(w.id), workerName: w.name || '', ...(first ? { skill: first } : {}) },
+  });
+}
+
+/** 关注状态：匿名不主动拉取，避免辅助接口把访客踢去登录。 */
+async function loadFavStatus() {
+  if (!getToken()) return;
+  for (const w of workers.value) {
+    try {
+      const res = await api.favoriteStatus(w.id);
+      favored.value[w.id] = !!res?.favorited;
+    } catch {
+      // 辅助接口失败不影响主流程
+    }
+  }
+}
+
+/** 关注/取消：按钮 disabled + favBusy 守卫成对防重入。 */
+async function toggleFav(w: any) {
+  if (favBusy.value !== null) return;
+  if (!getToken()) {
+    showToast('请先登录后再关注师傅', 'error');
+    return;
+  }
+  favBusy.value = w.id;
+  try {
+    if (favored.value[w.id]) {
+      await api.unfavoriteWorker(w.id);
+      favored.value[w.id] = false;
+      showToast('已取消关注', 'success');
+    } else {
+      await api.favoriteWorker(w.id);
+      favored.value[w.id] = true;
+      showToast('已关注，下次可直接在「我的关注」找到 TA', 'success');
+    }
+  } catch (e) {
+    showToast((e as Error).message || '操作失败', 'error');
+  } finally {
+    favBusy.value = null;
+  }
 }
 
 defineExpose({ showToast });
@@ -193,7 +243,10 @@ defineExpose({ showToast });
 .filter { padding: 16px; }
 .filter .bs-select { min-width: 120px; }
 .filter-skill { margin-top: 12px; font-size: 13px; color: var(--text-soft); }
-.worker-card { text-align: left; border: 1px solid var(--border); padding: 18px; }
+.worker-card { text-align: left; border: 1px solid var(--border); padding: 18px; position: relative; }
+.worker-main { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 0; }
+.fav-btn { margin-top: 8px; border: 1px solid var(--border-strong); background: #fff; color: var(--text-soft); border-radius: var(--r-pill); padding: 5px 14px; font-size: 12px; }
+.fav-btn.on { color: #c79000; border-color: #e8c46a; background: #fff9e8; font-weight: 700; }
 .worker-name { font-weight: 700; font-size: 16px; margin-left: 10px; }
 .verified { font-size: 11px; color: var(--brand); background: var(--brand-soft); border-radius: var(--r-pill); padding: 2px 8px; margin-left: 6px; }
 .worker-meta { font-size: 13px; color: var(--muted); margin: 12px 0 10px; }

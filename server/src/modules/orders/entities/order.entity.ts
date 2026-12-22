@@ -29,6 +29,22 @@ export class Order {
   @Column({ nullable: true, comment: '接单师傅 workers.id' })
   workerId: number | null;
 
+  @Column({ type: 'tinyint', default: 0, comment: '撮合方式：0=抢单，1=指定师傅' })
+  assignMode: number;
+
+  @Index()
+  @Column({ nullable: true, comment: '指定师傅 workers.id（下单时预填，不进抢单大厅）' })
+  preferredWorkerId: number | null;
+
+  @Column({ type: 'tinyint', default: 0, comment: '指定单状态：0=无，1=待师傅确认，2=待用户决策，3=已确认' })
+  directState: number;
+
+  @Column({ type: 'datetime', nullable: true, comment: '指定单用户决策截止时间，超时自动取消退款' })
+  decisionDeadline: Date | null;
+
+  @Column({ type: 'datetime', nullable: true, comment: '指定师傅确认截止时间，超时转用户决策' })
+  directConfirmDeadline: Date | null;
+
   @Column({ nullable: true, comment: '商单团队 teams.id' })
   teamId: number | null;
 

@@ -15,6 +15,17 @@
       <div class="step"><span class="step-n">3</span><span>智能匹配</span></div>
     </div>
 
+    <div v-if="pickedWorker" class="card picked-card rise rise-1">
+      <div class="row between">
+        <div>
+          <div class="field-label" style="margin:0">已指定师傅</div>
+          <div class="picked-name">{{ pickedWorker }}</div>
+          <div class="field-note">需求将直接发给 TA 确认，确认后开始服务；TA 拒绝或超时你可以继续匹配或重新发布。</div>
+        </div>
+        <button class="picked-cancel" @click="clearPicked">取消指定</button>
+      </div>
+    </div>
+
     <div class="card rise rise-1">
       <div class="card-head"><span class="card-icon">✦</span><span class="field-label" style="margin:0">服务类型</span></div>
       <div class="template-list">
@@ -108,12 +119,24 @@ const form = reactive({
   serviceAt: '',
 });
 const busy = ref(false);
+const preferredWorkerId = ref<number | null>(null);
+const pickedWorker = ref('');
 
 function toast(msg: string, kind: 'info' | 'success' | 'error' = 'info') {
   showToast(msg, kind);
 }
 
+function clearPicked() {
+  preferredWorkerId.value = null;
+  pickedWorker.value = '';
+}
+
 onMounted(async () => {
+  const wId = Number(route.query.workerId || 0);
+  if (wId > 0) {
+    preferredWorkerId.value = wId;
+    pickedWorker.value = String(route.query.workerName || `师傅 #${wId}`);
+  }
   try {
     const list = await loadServiceTypes();
     templates.value = serviceTypeNames(list);
@@ -155,8 +178,9 @@ async function submit() {
       matchRadius: form.matchRadius,
       validHours: form.validHours,
       serviceAt: form.serviceAt ? new Date(form.serviceAt).toISOString() : undefined,
+      ...(preferredWorkerId.value ? { preferredWorkerId: preferredWorkerId.value } : {}),
     });
-    toast('发布成功，正在为您智能匹配', 'success');
+    toast(preferredWorkerId.value ? '已发送给指定师傅确认' : '发布成功，正在为您智能匹配', 'success');
     router.push('/orders');
   } catch (e) {
     toast((e as Error).message || '发布失败', 'error');
@@ -168,6 +192,9 @@ async function submit() {
 
 <style scoped>
 .page-head { margin-bottom: 12px; }
+.picked-card { border-color: var(--brand); background: var(--brand-wash); }
+.picked-name { font-size: 17px; font-weight: 700; color: var(--brand-dark); margin: 4px 0; }
+.picked-cancel { border: 1px solid var(--border-strong); background: #fff; border-radius: var(--r-pill); padding: 6px 12px; font-size: 12px; white-space: nowrap; }
 .steps { display: flex; align-items: center; padding: 14px 18px; margin-bottom: 14px; background: #fff; border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
 .step { display: flex; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .step-n { width: 22px; height: 22px; border-radius: 50%; background: #f2efe9; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; margin-right: 6px; }
