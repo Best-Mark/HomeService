@@ -1,8 +1,12 @@
-import { Body, Controller, Get, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
+import multer from 'multer';
 import {
   ClaimCertificateDto,
+  IdentityOcrDto,
+  IdentityPhotoQuery,
   LocationDto,
   NearbyQuery,
   RegisterWorkerDto,
@@ -39,8 +43,33 @@ export class WorkersController {
     return this.workers.claimCertificate(req.user.id, dto);
   }
 
+  @Post('identity/photos')
+  @ApiOperation({ summary: '上传实名证件照（私有目录，只回 token，不公开访问）' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: multer.memoryStorage(),
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        cb(null, /^image\/(png|jpe?g)$/.test(file.mimetype));
+      },
+    }),
+  )
+  uploadIdentityPhoto(
+    @Req() req: AuthedRequest,
+    @Query() q: IdentityPhotoQuery,
+    @UploadedFile() file: { originalname: string; buffer: Buffer; mimetype: string } | undefined,
+  ) {
+    return this.workers.uploadIdentityPhoto(req.user.id, q.side, file);
+  }
+
+  @Post('identity/ocr')
+  @ApiOperation({ summary: '证件照 OCR 预填（未配置/失败时明确提示手工填写）' })
+  recognizeIdentity(@Req() req: AuthedRequest, @Body() dto: IdentityOcrDto) {
+    return this.workers.recognizeIdentity(req.user.id, dto.token, dto.side);
+  }
+
   @Post('identity/verify')
-  @ApiOperation({ summary: '存量师傅补实名认证（身份证唯一性校验）' })
+  @ApiOperation({ summary: '个人中心分步实名：确认后提交（身份证唯一性 + 证书姓名校验）' })
   verifyIdentity(@Req() req: AuthedRequest, @Body() dto: VerifyIdentityDto) {
     return this.workers.verifyIdentity(req.user.id, dto);
   }

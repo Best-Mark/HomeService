@@ -70,8 +70,15 @@ export const api = {
   registerWorker: (data: any) => http.post('/workers/register', data),
   claimCertificate: (code: string, phone: string) =>
     http.post('/workers/certificates/claim', { certificateCode: code, phone }),
-  verifyIdentity: (realName: string, idCard: string) =>
-    http.post('/workers/identity/verify', { realName, idCard }),
+  verifyIdentity: (data: { realName: string; idCard: string; frontToken?: string; backToken?: string }) =>
+    http.post('/workers/identity/verify', data),
+  uploadIdentityPhoto: (side: 'front' | 'back', file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return http.post(`/workers/identity/photos?side=${side}`, form);
+  },
+  recognizeIdentityPhoto: (token: string, side: 'front' | 'back') =>
+    http.post('/workers/identity/ocr', { token, side }),
   workerMe: () => http.get('/workers/me'),
   setWorkerStatus: (status: number) => http.put('/workers/status', { status }),
   reportLocation: (lat: number, lng: number) => http.post('/workers/location', { lat, lng }),

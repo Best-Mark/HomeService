@@ -35,6 +35,12 @@ export class Worker {
   @Column({ type: 'datetime', nullable: true, comment: '实名认证通过时间' })
   verifiedAt: Date | null;
 
+  @Column({ length: 128, nullable: true, comment: '身份证人像面私密照片 token（非公开 URL）' })
+  idPhotoFront: string | null;
+
+  @Column({ length: 128, nullable: true, comment: '身份证国徽面私密照片 token（非公开 URL）' })
+  idPhotoBack: string | null;
+
   @Column({ type: 'simple-json', nullable: true, comment: '技能标签：["日常保洁","除尘除螨"]' })
   skills: string[] | null;
 

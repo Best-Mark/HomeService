@@ -449,6 +449,24 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
       'ALTER TABLE workers ADD COLUMN verifiedAt DATETIME NULL',
     ),
   },
+  {
+    id: 'workers.column.id_photos',
+    grp: 'workers',
+    descr: '身份证正反面私密照片 token（仅存 token，照片在私有目录，不经公开静态路径）',
+    run: async (ctx) => {
+      const a = await addColumnIfMissing(
+        'workers',
+        'idPhotoFront',
+        'ALTER TABLE workers ADD COLUMN idPhotoFront VARCHAR(128) NULL',
+      )(ctx);
+      const b = await addColumnIfMissing(
+        'workers',
+        'idPhotoBack',
+        'ALTER TABLE workers ADD COLUMN idPhotoBack VARCHAR(128) NULL',
+      )(ctx);
+      return { changed: a.changed || b.changed };
+    },
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────

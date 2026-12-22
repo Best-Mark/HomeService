@@ -50,6 +50,14 @@ export default () => {
     map: {
       key: process.env.TENCENT_MAP_KEY ?? '',
     },
+    ocr: {
+      secretId: process.env.TENCENT_SECRET_ID ?? '',
+      secretKey: process.env.TENCENT_SECRET_KEY ?? '',
+      region: process.env.TENCENT_OCR_REGION ?? 'ap-guangzhou',
+    },
+    identity: {
+      photoDir: process.env.IDENTITY_PHOTO_DIR ?? './data/identity-photos',
+    },
     virtualNumber: {
       provider: process.env.VIRTUAL_NUMBER_PROVIDER ?? '',
       appId: process.env.VIRTUAL_NUMBER_APP_ID ?? '',

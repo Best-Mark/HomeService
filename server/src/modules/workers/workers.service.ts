@@ -9,19 +9,23 @@ import { geoHash, haversine, formatDistance, estimateEtaMinutes } from '../lbs/u
 import { TrainingService } from '../training/training.service';
 import { User } from '../users/entities/user.entity';
 import { Worker } from './entities/worker.entity';
+import { IdentityAssistService, IdentitySide } from './identity-assist.service';
 import { normalizeIdCard, normalizeRealName } from './identity';
 
 export interface RegisterWorkerInput {
   certificateCode: string;
   phone: string;
-  realName: string;
-  idCard: string;
+  /** 兼容旧客户端入参；注册不再采集实名，最终以个人中心确认为准。 */
+  realName?: string;
+  idCard?: string;
   skills?: string[];
 }
 
 export interface VerifyIdentityInput {
   realName: string;
   idCard: string;
+  frontToken?: string;
+  backToken?: string;
 }
 
 @Injectable()
@@ -31,6 +35,7 @@ export class WorkersService {
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly training: TrainingService,
     private readonly config: ConfigService,
+    private readonly identityAssist: IdentityAssistService,
   ) {}
 
   /** 身份证 HMAC 唯一性：同一身份证不能对应多个师傅档案，防止一人多号。 */
@@ -50,28 +55,23 @@ export class WorkersService {
     };
   }
 
-  /** 师傅注册：实名校验 → 证书校验 → 建档案 → 核销证书 → 赋 WORKER 角色，一证一码一人。 */
+  /**
+   * 师傅注册：只做证书校验 → 建档案 → 核销 → 赋 WORKER 角色，一证一码一人。
+   * 实名（姓名/身份证/证件照）移到个人中心分步完成，注册不再一次性收集敏感资料。
+   */
   async register(userId: number, dto: RegisterWorkerInput) {
     const existing = await this.workers.findOne({ where: { userId } });
     if (existing) throw new BizException('你已经完成师傅认证', BizCode.FORBIDDEN);
 
-    const idCard = normalizeIdCard(dto.idCard);
-    const realName = normalizeRealName(dto.realName);
-    const fields = this.idCardFields(idCard);
-    await this.assertIdCardUnique(fields.idCardHash);
-
     const cert = await this.training.verifyForRegistration(dto.certificateCode, dto.phone);
-    if (cert.traineeName && cert.traineeName.trim() !== realName) {
-      throw new BizException('真实姓名与结业证书学员姓名不一致，请联系培训机构', BizCode.FORBIDDEN);
-    }
     // 技能认可以证书为准：证书带工种时强制采用，杜绝师傅自填未培训技能；老证书无工种时兼容旧入参。
     const skills = cert.skills.length ? cert.skills : (dto.skills ?? []);
     const worker = this.workers.create({
       userId,
       certificateCode: cert.code,
-      realName,
+      // 展示名先取证书学员姓名，最终实名在个人中心确认时再校验并覆盖。
+      realName: cert.traineeName?.trim() || '待实名',
       skills,
-      ...fields,
       status: WorkerStatus.RESTING,
     });
     await this.workers.save(worker);
@@ -91,15 +91,50 @@ export class WorkersService {
     return this.serialize(worker);
   }
 
-  /** 存量师傅补实名：同样校验格式与唯一性，不改技能/状态等任何其它字段。 */
+  /** 分步实名第 1 步：上传证件照到私有目录，只回 token，不回可公开访问的 URL。 */
+  async uploadIdentityPhoto(
+    userId: number,
+    side: IdentitySide,
+    file: { buffer: Buffer; mimetype: string } | undefined,
+  ) {
+    if (!file?.buffer?.length) throw new BizException('请选择要上传的证件照', BizCode.FORBIDDEN);
+    return this.identityAssist.savePhoto(userId, side, file.buffer, file.mimetype);
+  }
+
+  /** 分步实名第 2 步：OCR 只做预填，结果不落库，最终由用户确认后提交。 */
+  async recognizeIdentity(userId: number, token: string, side: IdentitySide) {
+    return this.identityAssist.recognize(userId, token, side);
+  }
+
+  /**
+   * 分步实名第 3 步：用户确认后提交。校验格式、证书姓名一致性、身份证唯一性，
+   * 带照片 token 时先校验归属再留档；不改技能/状态等任何其它字段。
+   */
   async verifyIdentity(userId: number, dto: VerifyIdentityInput) {
     const worker = await this.workers.findOne({ where: { userId } });
     if (!worker) throw new BizException('尚未完成师傅认证', BizCode.NOT_FOUND);
     const idCard = normalizeIdCard(dto.idCard);
     const realName = normalizeRealName(dto.realName);
+
+    const cert = await this.training.certificateByCode(worker.certificateCode);
+    if (cert?.traineeName?.trim() && cert.traineeName.trim() !== realName) {
+      throw new BizException('真实姓名与结业证书学员姓名不一致，请联系培训机构', BizCode.FORBIDDEN);
+    }
+
     const fields = this.idCardFields(idCard);
     await this.assertIdCardUnique(fields.idCardHash, worker.id);
-    Object.assign(worker, fields, { realName });
+
+    const photos: Partial<Worker> = {};
+    if (dto.frontToken) {
+      this.identityAssist.readPhoto(userId, dto.frontToken, 'front');
+      photos.idPhotoFront = dto.frontToken;
+    }
+    if (dto.backToken) {
+      this.identityAssist.readPhoto(userId, dto.backToken, 'back');
+      photos.idPhotoBack = dto.backToken;
+    }
+
+    Object.assign(worker, fields, photos, { realName });
     await this.workers.save(worker);
     return this.serialize(worker);
   }
@@ -236,6 +271,8 @@ export class WorkersService {
       idCardMasked,
       identityVerified: !!w.idCardHash,
       verifiedAt: w.verifiedAt,
+      // 只回上传状态，绝不回 token/文件地址/密文。
+      identityPhotos: { front: !!w.idPhotoFront, back: !!w.idPhotoBack },
       skills: w.skills ?? [],
       rating: Number(w.rating),
       reviewCount: w.reviewCount ?? 0,

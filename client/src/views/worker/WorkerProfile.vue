@@ -27,17 +27,48 @@
 
     <section v-if="!worker?.identityVerified" class="card rise rise-2">
       <div class="section-title">完成实名认证</div>
-      <p class="muted">实名信息仅用于资质核验，展示时只保留脱敏号码；同一身份证只能认证一个师傅账号。</p>
-      <div class="field-label">真实姓名</div>
-      <input v-model="identityForm.realName" class="input" placeholder="与身份证一致" />
-      <div class="field-label">身份证号</div>
-      <input v-model="identityForm.idCard" class="input" maxlength="18" placeholder="18 位身份证号" />
-      <button
-        class="btn-primary"
-        style="margin-top:14px"
-        :disabled="identityBusy || !identityForm.realName.trim() || !identityForm.idCard.trim()"
-        @click="submitIdentity"
-      >{{ identityBusy ? '提交中…' : '提交实名认证' }}</button>
+      <p class="muted">上传身份证照片自动识别，确认无误后提交；信息仅用于资质核验，展示只保留脱敏号码。</p>
+      <div class="steps">
+        <div class="step" :class="{ active: step >= 1 }"><span>1</span>上传照片</div>
+        <div class="step-line"></div>
+        <div class="step" :class="{ active: step >= 2 }"><span>2</span>识别预填</div>
+        <div class="step-line"></div>
+        <div class="step" :class="{ active: step >= 3 }"><span>3</span>确认提交</div>
+      </div>
+
+      <div class="field-label">身份证人像面</div>
+      <label class="photo-pick" :class="{ picked: frontToken }">
+        <input type="file" accept="image/jpeg,image/png" :disabled="photoBusy" @change="onPick('front', $event)" />
+        <span>{{ photoBusy && picking === 'front' ? '上传中…' : frontToken ? '已上传，点击更换' : '＋ 点击上传照片' }}</span>
+      </label>
+      <div class="field-label">身份证国徽面（选传）</div>
+      <label class="photo-pick" :class="{ picked: backToken }">
+        <input type="file" accept="image/jpeg,image/png" :disabled="photoBusy" @change="onPick('back', $event)" />
+        <span>{{ photoBusy && picking === 'back' ? '上传中…' : backToken ? '已上传，点击更换' : '＋ 点击上传照片' }}</span>
+      </label>
+      <button class="link-btn" @click="step = 3">没有照片？手工填写 ›</button>
+
+      <template v-if="step >= 2">
+        <button
+          class="btn-secondary ocr-btn"
+          :disabled="ocrBusy || !frontToken"
+          @click="runOcr"
+        >{{ ocrBusy ? '识别中…' : '识别并预填姓名与身份证号' }}</button>
+        <p v-if="ocrMessage" class="muted tiny">{{ ocrMessage }}</p>
+      </template>
+
+      <template v-if="step >= 3">
+        <div class="field-label">真实姓名</div>
+        <input v-model="identityForm.realName" class="input" placeholder="与身份证一致" />
+        <div class="field-label">身份证号</div>
+        <input v-model="identityForm.idCard" class="input" maxlength="18" placeholder="18 位身份证号" />
+        <button
+          class="btn-primary"
+          style="margin-top:14px"
+          :disabled="identityBusy || !identityForm.realName.trim() || !identityForm.idCard.trim()"
+          @click="submitIdentity"
+        >{{ identityBusy ? '提交中…' : '确认并提交实名' }}</button>
+      </template>
     </section>
 
     <section class="card rise rise-2">
@@ -109,6 +140,13 @@ const claimBusy = ref(false);
 const claimForm = reactive({ code: '', phone: '' });
 const identityBusy = ref(false);
 const identityForm = reactive({ realName: '', idCard: '' });
+const step = ref(1);
+const frontToken = ref('');
+const backToken = ref('');
+const photoBusy = ref(false);
+const picking = ref<'front' | 'back' | ''>('');
+const ocrBusy = ref(false);
+const ocrMessage = ref('');
 
 async function load() {
   try {
@@ -133,13 +171,61 @@ async function save() {
   } finally { busy.value = false; }
 }
 
-/** 补实名：按钮 disabled + identityBusy 守卫成对防重入，成功后刷新档案。 */
+/** 分步实名第 1 步：上传证件照到私有目录，只拿 token，前端不持有可公开访问地址。 */
+async function onPick(side: 'front' | 'back', event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (!/^image\/(png|jpe?g)$/.test(file.type)) return showToast('仅支持 JPG / PNG 图片', 'error');
+  if (file.size > 5 * 1024 * 1024) return showToast('图片不能超过 5MB', 'error');
+  if (photoBusy.value) return;
+  photoBusy.value = true;
+  picking.value = side;
+  try {
+    const res = await api.uploadIdentityPhoto(side, file);
+    if (side === 'front') frontToken.value = res.token;
+    else backToken.value = res.token;
+    step.value = Math.max(step.value, 2);
+    showToast('照片已上传', 'success');
+  } catch (e) {
+    showToast((e as Error).message || '照片上传失败', 'error');
+  } finally {
+    photoBusy.value = false;
+    picking.value = '';
+    input.value = '';
+  }
+}
+
+/** 分步实名第 2 步：OCR 只预填，失败/未配置时明确提示手工填写，不阻断提交。 */
+async function runOcr() {
+  if (ocrBusy.value || !frontToken.value) return;
+  ocrBusy.value = true;
+  try {
+    const res = await api.recognizeIdentityPhoto(frontToken.value, 'front');
+    if (res.name) identityForm.realName = res.name;
+    if (res.idCard) identityForm.idCard = res.idCard;
+    ocrMessage.value = res.message || (res.name || res.idCard ? '已识别，请核对后提交' : '');
+    step.value = 3;
+  } catch (e) {
+    ocrMessage.value = 'OCR 识别暂时不可用，请手工填写姓名与身份证号';
+    step.value = 3;
+  } finally {
+    ocrBusy.value = false;
+  }
+}
+
+/** 分步实名第 3 步：用户确认后提交，按钮 disabled + identityBusy 守卫成对防重入。 */
 async function submitIdentity() {
   if (identityBusy.value) return;
   if (!identityForm.realName.trim() || !identityForm.idCard.trim()) return;
   identityBusy.value = true;
   try {
-    const updated = await api.verifyIdentity(identityForm.realName.trim(), identityForm.idCard.trim().toUpperCase());
+    const updated = await api.verifyIdentity({
+      realName: identityForm.realName.trim(),
+      idCard: identityForm.idCard.trim().toUpperCase(),
+      frontToken: frontToken.value || undefined,
+      backToken: backToken.value || undefined,
+    });
     worker.value = updated;
     identityForm.idCard = '';
     showToast('实名认证已完成', 'success');
@@ -229,4 +315,15 @@ async function logout() {
 .op small { display: block; font-size: 11px; color: var(--muted); }
 .op em { font-style: normal; color: var(--muted); }
 .op.logout { color: var(--danger); }
+.steps { display: flex; align-items: center; margin: 14px 0 6px; }
+.step { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.step span { width: 19px; height: 19px; border-radius: 50%; background: var(--border); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+.step.active { color: var(--brand-dark); font-weight: 600; }
+.step.active span { background: var(--brand); color: #fff; }
+.step-line { flex: 1; height: 1px; background: var(--border); margin: 0 6px; }
+.photo-pick { display: flex; align-items: center; justify-content: center; margin-top: 6px; min-height: 46px; border: 1px dashed var(--border-strong); border-radius: var(--r-md); color: var(--brand-dark); font-size: 13px; cursor: pointer; background: var(--brand-wash); }
+.photo-pick.picked { border-style: solid; }
+.photo-pick input { display: none; }
+.link-btn { border: 0; background: transparent; color: var(--brand); font-size: 12px; padding: 8px 0 0; }
+.ocr-btn { width: 100%; margin-top: 14px; }
 </style>
