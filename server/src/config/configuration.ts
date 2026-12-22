@@ -58,7 +58,7 @@ export default () => {
     oss: {
       provider: process.env.OSS_PROVIDER ?? 'local',
       localDir: process.env.OSS_LOCAL_DIR ?? './uploads',
-      publicBaseUrl: process.env.OSS_PUBLIC_BASE_URL ?? '/static',
+      publicBaseUrl: process.env.OSS_PUBLIC_BASE_URL ?? '/uploads',
     },
     system: {
       version: process.env.APP_VERSION ?? '0.1.0',

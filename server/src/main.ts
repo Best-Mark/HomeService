@@ -4,6 +4,9 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import express from 'express';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/responses/all-exceptions.filter';
 import { ApiResponseInterceptor } from './common/responses/api-response.interceptor';
@@ -17,6 +20,12 @@ async function bootstrap() {
 
   app.setGlobalPrefix(prefix, { exclude: ['health'] });
   app.use(cookieParser());
+
+  // 本地上传静态托管：nginx 的 /uploads 反向代理也指向这里（生产可切 OSS）
+  const uploadDir = resolve(config.get<string>('oss.localDir') || './uploads');
+  mkdirSync(uploadDir, { recursive: true });
+  app.use('/uploads', express.static(uploadDir, { maxAge: '7d', immutable: true }));
+
   app.enableCors({
     origin: origin === '*' ? true : origin.split(',').map((s) => s.trim()),
     credentials: true,
