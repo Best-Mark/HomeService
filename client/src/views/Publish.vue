@@ -1,7 +1,22 @@
 <template>
   <div class="page">
-    <div class="card">
-      <div class="field-label">服务类型</div>
+    <div class="page-head rise">
+      <div class="eyebrow">PUBLISH A REQUEST</div>
+      <h1 class="page-title">发布需求</h1>
+      <p class="page-sub">说清楚需求，系统为您智能匹配持证师傅</p>
+    </div>
+
+    <!-- 三步进度：给用户明确预期 -->
+    <div class="steps rise rise-1">
+      <div class="step active"><span class="step-n">1</span><span>选服务</span></div>
+      <div class="step-line"></div>
+      <div class="step" :class="{ active: form.serviceType }"><span class="step-n">2</span><span>说需求</span></div>
+      <div class="step-line"></div>
+      <div class="step"><span class="step-n">3</span><span>智能匹配</span></div>
+    </div>
+
+    <div class="card rise rise-1">
+      <div class="card-head"><span class="card-icon">✦</span><span class="field-label" style="margin:0">服务类型</span></div>
       <div class="template-list">
         <button
           v-for="t in templates"
@@ -13,38 +28,48 @@
       </div>
     </div>
 
-    <div class="card">
-      <div class="field-label">需求说明</div>
-      <textarea v-model="form.description" class="textarea" placeholder="说说具体需求，例如：三室两厅日常保洁，有宠物" maxlength="500"></textarea>
+    <div class="card rise rise-2">
+      <div class="card-head"><span class="card-icon">✎</span><span class="field-label" style="margin:0">需求说明</span><span class="counter">{{ form.description.length }}/500</span></div>
+      <textarea v-model="form.description" class="textarea" placeholder="说说具体需求，例如：三室两厅日常保洁，有宠物，希望自带工具" maxlength="500"></textarea>
       <div class="tool-row">
         <button class="tool" @click="toast('可用输入法语音输入转文字')">🎤 语音输入</button>
-        <button class="tool" @click="toast('图片上传待接入 OSS')">🖼 上传图片</button>
+        <button class="tool" @click="toast('图片上传即将开放')">🖼 上传图片</button>
       </div>
     </div>
 
-    <div class="card">
-      <div class="field-label">薪资预算（元）</div>
+    <div class="card rise rise-3">
+      <div class="card-head"><span class="card-icon">¥</span><span class="field-label" style="margin:0">薪资预算（元）</span></div>
       <input v-model="form.amount" class="input" type="number" min="1" placeholder="例如 80" />
+      <div class="quick-row">
+        <button v-for="v in [50, 80, 120, 200]" :key="v" class="quick" :class="{ on: form.amount === String(v) }" @click="form.amount = String(v)">¥{{ v }}</button>
+      </div>
 
-      <div class="field-label" style="margin-top:14px">服务地址</div>
-      <button class="address-btn" @click="pickAddress">{{ form.address || '点击使用地图定位（精确到门牌号）' }}</button>
+      <div class="field-label" style="margin-top:18px">服务地址</div>
+      <button class="address-btn" @click="pickAddress">
+        <span class="pin">⌖</span>
+        <span>{{ form.address || '点击使用地图定位（精确到门牌号）' }}</span>
+        <span class="addr-arrow">›</span>
+      </button>
 
-      <div class="field-label" style="margin-top:14px">上门日期（可选）</div>
+      <div class="field-label" style="margin-top:18px">上门日期（可选）</div>
       <input v-model="form.serviceAt" class="input" type="date" />
     </div>
 
     <div class="dock">
-      <button class="btn-primary" :disabled="busy" @click="submit">{{ busy ? '发布中…' : '发布并智能匹配' }}</button>
+      <button class="btn-primary" :disabled="busy" @click="submit">{{ busy ? '正在智能匹配…' : '✦ 发布并智能匹配' }}</button>
+      <div class="dock-note">发布即享平台托管，服务完成再结算</div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { reactive, ref, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api';
 import { getLocation } from '@/utils/geo';
+import { showToast } from '@/utils/toast';
 
+const route = useRoute();
 const router = useRouter();
 const templates = ['日常保洁', '深度保洁', '开荒保洁', '家电清洗', '月嫂育儿', '老人陪护'];
 const form = reactive({
@@ -58,9 +83,14 @@ const form = reactive({
 });
 const busy = ref(false);
 
-function toast(msg: string) {
-  alert(msg);
+function toast(msg: string, kind: 'info' | 'success' | 'error' = 'info') {
+  showToast(msg, kind);
 }
+
+onMounted(() => {
+  const skill = route.query.skill as string;
+  if (skill && templates.indexOf(skill) >= 0) form.serviceType = skill;
+});
 
 /** 地图选点：WEB 端用浏览器定位 + 地址由用户填写（精确门牌号由用户补充）。 */
 async function pickAddress() {
@@ -70,16 +100,17 @@ async function pickAddress() {
     form.lng = loc.lng;
     const geo = await api.geocode(`${loc.lat},${loc.lng}`).catch(() => null);
     form.address = geo?.address || `定位坐标 ${loc.lat.toFixed(4)},${loc.lng.toFixed(4)}`;
+    toast('已获取位置，请补充门牌号', 'success');
   } catch (e) {
-    toast((e as Error).message || '定位失败');
+    toast((e as Error).message || '定位失败', 'error');
   }
 }
 
 async function submit() {
   if (busy.value) return;
-  if (!form.serviceType) return toast('请选择服务类型');
-  if (!form.amount || Number(form.amount) <= 0) return toast('请填写预算');
-  if (!form.lat) return toast('请选择服务地址');
+  if (!form.serviceType) return toast('请选择服务类型', 'error');
+  if (!form.amount || Number(form.amount) <= 0) return toast('请填写预算', 'error');
+  if (!form.lat) return toast('请选择服务地址', 'error');
   busy.value = true;
   try {
     await api.publishLead({
@@ -91,10 +122,10 @@ async function submit() {
       longitude: form.lng,
       serviceAt: form.serviceAt ? new Date(form.serviceAt).toISOString() : undefined,
     });
-    toast('发布成功，正在智能匹配');
+    toast('发布成功，正在为您智能匹配', 'success');
     router.push('/orders');
   } catch (e) {
-    toast((e as Error).message || '发布失败');
+    toast((e as Error).message || '发布失败', 'error');
   } finally {
     busy.value = false;
   }
@@ -102,27 +133,26 @@ async function submit() {
 </script>
 
 <style scoped>
+.page-head { margin-bottom: 12px; }
+.steps { display: flex; align-items: center; padding: 14px 18px; margin-bottom: 14px; background: #fff; border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-1); }
+.step { display: flex; align-items: center; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.step-n { width: 22px; height: 22px; border-radius: 50%; background: #f2efe9; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; margin-right: 6px; }
+.step.active { color: var(--brand-dark); font-weight: 700; }
+.step.active .step-n { background: var(--brand); color: #fff; }
+.step-line { flex: 1; height: 1px; background: var(--border); margin: 0 8px; }
+.card-head { display: flex; align-items: center; margin-bottom: 14px; }
+.card-icon { width: 26px; height: 26px; border-radius: 8px; background: var(--brand-soft); color: var(--brand-dark); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; margin-right: 8px; }
+.counter { margin-left: auto; font-size: 12px; color: var(--muted); }
 .template-list { display: flex; flex-wrap: wrap; gap: 10px; }
-.template {
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 18px;
-  background: #f2f3f5;
-  color: var(--text);
-  font-size: 14px;
-  cursor: pointer;
-}
-.template.active { background: var(--brand); color: #fff; }
-.tool-row { display: flex; gap: 20px; margin-top: 12px; }
-.tool { border: 0; background: transparent; color: var(--brand); cursor: pointer; padding: 0; font-size: 14px; }
-.address-btn {
-  width: 100%;
-  text-align: left;
-  padding: 12px;
-  border: 1px dashed var(--border);
-  border-radius: 10px;
-  background: #fff;
-  color: var(--text);
-  cursor: pointer;
-}
+.template { padding: 9px 16px; border: 1px solid var(--border-strong); border-radius: var(--r-pill); background: #fff; color: var(--text-soft); font-size: 14px; transition: all var(--dur) var(--ease); }
+.template:hover { border-color: var(--brand); color: var(--brand); }
+.template.active { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; box-shadow: var(--shadow-brand); }
+.tool-row { display: flex; gap: 22px; margin-top: 12px; }
+.tool { border: 0; background: transparent; color: var(--brand); cursor: pointer; padding: 0; font-size: 13px; }
+.quick-row { display: flex; gap: 8px; margin-top: 10px; }
+.quick { flex: 1; border: 1px solid var(--border); border-radius: var(--r-pill); background: #fff; color: var(--text-soft); font-size: 12px; padding: 6px 0; transition: all var(--dur) var(--ease); }
+.quick.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-dark); font-weight: 700; }
+.address-btn { width: 100%; display: flex; align-items: center; text-align: left; padding: 13px 14px; border: 1px dashed var(--brand); border-radius: var(--r-md); background: var(--brand-wash); color: var(--text); font-size: 14px; }
+.address-btn .pin { color: var(--brand); font-size: 18px; margin-right: 8px; }
+.address-btn .addr-arrow { margin-left: auto; color: var(--brand); font-size: 20px; }
 </style>

@@ -5,6 +5,7 @@
   .desktop-shell {
     display: flex;
     min-height: 100vh;
+    background: var(--bg);
   }
 
   .desktop-sidebar {
@@ -12,51 +13,61 @@
     top: 0;
     bottom: 0;
     left: 0;
-    width: 220px;
-    background: #0f2438;
-    color: #c7d2de;
+    width: 232px;
+    background: #fdfbf8;
+    border-right: 1px solid var(--border);
+    color: var(--text-soft);
     z-index: 200;
     display: flex;
     flex-direction: column;
   }
 
   .desktop-logo {
-    height: 60px;
-    line-height: 60px;
-    text-align: center;
-    font-size: 18px;
-    font-weight: 600;
-    color: #fff;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    height: 72px;
+    display: flex;
+    align-items: center;
+    padding: 0 22px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
   }
+  .desktop-logo-img { width: 30px; height: 30px; object-fit: contain; margin-right: 10px; }
 
-  .desktop-nav {
-    padding: 12px 0;
-  }
-
+  .desktop-nav { padding: 18px 12px; }
   .desktop-nav-item {
     display: flex;
     align-items: center;
     gap: 12px;
     height: 46px;
-    padding: 0 24px;
-    color: #c7d2de;
+    padding: 0 16px;
+    margin-bottom: 4px;
+    color: var(--text-soft);
     text-decoration: none;
     font-size: 15px;
-    cursor: pointer;
-    border-left: 3px solid transparent;
+    border-radius: 12px;
+    transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur) var(--ease);
   }
-  .desktop-nav-item:hover {
-    background: rgba(255, 255, 255, 0.05);
+  .desktop-nav-item:hover { background: var(--brand-wash); color: var(--brand-dark); transform: translateX(2px); }
+  .desktop-nav-item.active { background: var(--brand-soft); color: var(--brand-dark); font-weight: 700; }
+  .desktop-nav-icon {
+    width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; background: rgba(23, 132, 107, 0.08); font-size: 14px;
   }
-  .desktop-nav-item.active {
-    background: rgba(26, 156, 122, 0.15);
-    color: #fff;
-    border-left-color: var(--brand);
+  .desktop-nav-item.active .desktop-nav-icon { background: var(--brand); color: #fff; }
+
+  .desktop-side-foot {
+    margin-top: auto;
+    padding: 18px 22px 24px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
   }
+  .desktop-side-foot strong { display: block; color: var(--text); font-size: 14px; margin-bottom: 4px; }
 
   .desktop-main {
-    margin-left: 220px;
+    margin-left: 232px;
     flex: 1;
     min-height: 100vh;
     display: flex;
@@ -64,51 +75,48 @@
   }
 
   .desktop-topbar {
-    height: 60px;
-    background: #fff;
+    height: 72px;
+    background: rgba(255, 255, 255, 0.92);
     border-bottom: 1px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 28px;
+    padding: 0 32px;
     position: sticky;
     top: 0;
     z-index: 150;
   }
+  .topbar-title { font-size: 17px; font-weight: 700; }
+  .topbar-user { gap: 14px; }
+  .topbar-avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: var(--brand-soft); color: var(--brand-dark);
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 700;
+  }
+  .link-btn {
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    color: var(--text-soft);
+    border-radius: var(--r-pill);
+    padding: 6px 14px;
+    font-size: 13px;
+    transition: all var(--dur) var(--ease);
+  }
+  .link-btn:hover { border-color: var(--brand); color: var(--brand); }
 
   .desktop-content {
-    padding: 24px 28px;
-    max-width: 1200px;
+    padding: 30px 34px 60px;
+    max-width: 1180px;
     width: 100%;
     margin: 0 auto;
   }
+  .desktop-content .page { min-height: auto; padding: 0; padding-bottom: 0; }
+  .desktop-content .card { border-radius: 18px; padding: 22px; }
 
-  /* 宽屏下页面容器取消移动端的 tabbar 留白，卡片改多栏栅格由页面自身 .pc-grid 控制 */
-  .desktop-content .page {
-    min-height: auto;
-    padding: 0;
-    padding-bottom: 0;
-  }
+  .pc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .pc-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .desktop-content .dock { position: static; max-width: none; margin: 20px 0 0; }
+  .desktop-tabbar { display: none; }
 
-  .pc-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
-  }
-  .pc-grid-3 {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-  }
-
-  /* 宽屏下底部 dock 归入内容流，不再 fixed */
-  .desktop-content .dock {
-    position: static;
-    max-width: none;
-    margin: 16px 0 0;
-  }
-
-  .desktop-tabbar {
-    display: none;
-  }
+  .hero { padding: 32px 36px !important; }
 }
