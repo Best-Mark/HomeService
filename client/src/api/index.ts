@@ -54,6 +54,9 @@ export function getToken() {
 }
 
 export const api = {
+  // 网站管理：匿名站点配置（SEO/首屏）；失败不踢登录
+  siteInfo: () => http.get('/public/config/site_info', undefined, { headers: { 'X-Silent-Auth': '1' } }),
+
   // 认证
   wxLogin: (code: string) => http.post('/auth/wx/login', { code, app: 'wechat' }),
   phoneLogin: (phone: string, code: string) => http.post('/auth/phone/login', { phone, code }),

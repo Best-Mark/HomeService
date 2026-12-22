@@ -1,7 +1,7 @@
 <template>
   <div class="page">
     <div class="hero card">
-      <div class="hero-title">安心到家</div>
+      <div class="hero-title">{{ site.info.title }}</div>
       <div class="hero-sub">持证上岗 · 就近匹配 · 平台托管</div>
       <div class="hero-loc">{{ locationText }}</div>
     </div>
@@ -39,10 +39,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+import { useSiteStore } from '@/stores/site';
 import { api } from '@/api';
 import { getLocation } from '@/utils/geo';
 
 const router = useRouter();
+const site = useSiteStore();
 const services = [
   { key: '日常保洁', icon: '🧹', desc: '按小时计费·专业培训' },
   { key: '深度保洁', icon: '✨', desc: '角落除尘·除螨' },

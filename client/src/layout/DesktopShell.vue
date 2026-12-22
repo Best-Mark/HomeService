@@ -1,7 +1,10 @@
 <template>
   <div class="desktop-shell">
     <aside class="desktop-sidebar">
-      <div class="desktop-logo">安心到家 · 服务</div>
+      <div class="desktop-logo">
+        <img v-if="site.info.logo" :src="site.info.logo" alt="" class="desktop-logo-img" />
+        <span>{{ site.info.title }} · 服务</span>
+      </div>
       <nav class="desktop-nav">
         <RouterLink
           v-for="item in NAV_ITEMS"
@@ -21,7 +24,7 @@
 
     <div class="desktop-main">
       <header class="desktop-topbar">
-        <div class="topbar-title">{{ route.meta.title || '安心到家' }}</div>
+        <div class="topbar-title">{{ route.meta.title || site.info.title }}</div>
         <div class="topbar-user row">
           <span class="muted">{{ auth.profile?.nickname || '未登录' }}</span>
           <button v-if="auth.isLogged" class="link-btn" @click="auth.logout(); router.push('/login')">退出</button>
@@ -39,10 +42,12 @@ import { onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { NAV_ITEMS } from '@/config/nav';
 import { useAuthStore } from '@/stores/auth';
+import { useSiteStore } from '@/stores/site';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const site = useSiteStore();
 
 onMounted(() => {
   auth.loadProfile();
@@ -62,6 +67,13 @@ function iconOf(key: string) {
 </script>
 
 <style scoped>
+.desktop-logo-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  margin-right: 6px;
+  vertical-align: middle;
+}
 .topbar-title {
   font-size: 16px;
   font-weight: 600;

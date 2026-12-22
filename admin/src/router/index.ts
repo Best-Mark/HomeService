@@ -20,6 +20,7 @@ const router = createRouter({
         { path: 'workers', name: 'Workers', component: () => import('@/views/Workers.vue'), meta: { title: '师傅管理' } },
         { path: 'companies', name: 'Companies', component: () => import('@/views/Companies.vue'), meta: { title: '企业管理' } },
         { path: 'finance', name: 'Finance', component: () => import('@/views/Finance.vue'), meta: { title: '财务结算' } },
+        { path: 'site', name: 'SiteSettings', component: () => import('@/views/SiteSettings.vue'), meta: { title: '网站管理' } },
         { path: 'settings', name: 'Settings', component: () => import('@/views/Settings.vue'), meta: { title: '系统配置' } },
         { path: 'self-heal', name: 'SelfHeal', component: () => import('@/views/SelfHeal.vue'), meta: { title: '自愈状态' } },
         { path: 'update', name: 'Update', component: () => import('@/views/Update.vue'), meta: { title: '系统更新' } },

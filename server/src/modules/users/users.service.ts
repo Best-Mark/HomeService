@@ -14,6 +14,7 @@ import { BizException, BizCode } from '../../common/responses/biz.exception';
 import { hashPassword, hmac } from '../../common/utils/crypto';
 import { inviteCode } from '../../common/utils/id';
 import { SystemConfig } from './entities/system-config.entity';
+import { DEFAULT_SITE_INFO } from '../system/site-config';
 import { User } from './entities/user.entity';
 
 @Injectable()
@@ -114,6 +115,7 @@ export class UsersService {
       { key: 'retention_days', value: '30', description: '商单质保金冻结天数' },
       { key: 'insurance_enabled', value: 'true', description: '商单强制投保开关' },
       { key: 'leader_commission_rate', value: '8', description: '领班管理提成比例 %' },
+      { key: 'site_info', value: JSON.stringify(DEFAULT_SITE_INFO), description: '网站管理：LOGO/标题/关键词/简介（SEO）' },
     ];
     for (const seed of seeds) {
       const exists = await this.configs.findOne({ where: { key: seed.key } });

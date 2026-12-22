@@ -1,7 +1,10 @@
 <template>
   <div class="login-page">
     <div class="login-card">
-      <div class="login-logo">安心到家</div>
+      <div class="login-logo">
+        <img v-if="site.info.logo" :src="site.info.logo" alt="" class="login-logo-img" />
+        {{ site.info.title }}
+      </div>
       <p class="muted">持证上门 · 就近匹配 · 平台托管</p>
 
       <button v-if="!showPhone" class="btn-primary" :disabled="wxBusy" @click="wxLogin">
@@ -31,10 +34,12 @@ import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, setToken } from '@/api';
 import { useAuthStore } from '@/stores/auth';
+import { useSiteStore } from '@/stores/site';
 
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const site = useSiteStore();
 
 const showPhone = ref(false);
 const wxBusy = ref(false);
@@ -90,6 +95,13 @@ async function phoneLogin() {
 </script>
 
 <style scoped>
+.login-logo-img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  margin-right: 8px;
+  vertical-align: middle;
+}
 .login-page {
   min-height: 100vh;
   display: flex;

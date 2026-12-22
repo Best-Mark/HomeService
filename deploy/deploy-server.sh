@@ -197,6 +197,17 @@ else
   fi
 fi
 
+# ── 烘焙 SEO 摘要（后台「网站管理」的 LOGO/标题/关键词/简介落成文件）──
+# 首页 index.html 由 nginx 静态直出，不经 Node；脚本在服务器读线上库，必须在 dist 更新之后执行。
+# 域名不写死：只有 server/.env 配了 SELF_ORIGIN 才生成 canonical/sitemap。
+if [ -f "$SITE_DIR/server/dist/scripts/gen-seo-index.js" ]; then
+  if ( cd "$SITE_DIR/server" && node dist/scripts/gen-seo-index.js >> "$LOG" 2>&1 ); then
+    log "✅ SEO 摘要已烘焙（站点配置 → client/dist/index.html）"
+  else
+    log "⚠ SEO 烘焙失败（不影响站点运行,看上方脚本输出）"
+  fi
+fi
+
 # ── 日志瘦身: >600 行时,保留最近 400 行,历史归档到 .old ──
 if [ "$(wc -l < "$LOG" 2>/dev/null || echo 0)" -gt 600 ]; then
   tail -n 400 "$LOG" > "$LOG.old"

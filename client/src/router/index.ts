@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { getToken } from '@/api';
+import { setPageTitle } from '@/utils/seo';
 
 /** 主应用页面：H5 与 PC 共用同一套路由与组件，仅外壳不同。 */
 const mainRoutes: RouteRecordRaw[] = [
@@ -28,8 +29,7 @@ router.beforeEach((to) => {
 });
 
 router.afterEach((to) => {
-  const title = to.meta.title as string | undefined;
-  document.title = title ? `${title} · 安心到家` : '安心到家';
+  setPageTitle(to.meta.title as string | undefined);
 });
 
 export default router;

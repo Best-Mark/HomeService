@@ -67,6 +67,15 @@ export const api = {
   lockTeam: (id: number) => http.post(`/teams/${id}/lock`),
   releaseRetention: (batch: string) => http.post('/settlements/release-retention', { batch }),
 
+  // 网站管理：LOGO / 标题 / 关键词 / 简介（存库 + 立即重烘 SEO）
+  getSite: () => http.get('/system/site'),
+  saveSite: (data: any) => http.put('/system/site', data),
+  uploadImage: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return http.post('/upload/image', form); // 不手动设 Content-Type，交给浏览器带 boundary
+  },
+
   // 系统运维：自愈 + 更新
   systemHealth: () => http.get('/system/health'),
   systemLogs: (kind?: string) => http.get('/system/logs', { kind }),

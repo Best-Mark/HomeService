@@ -106,6 +106,7 @@ npm run dev
 6. `miniapp/wechat/config/index.js`：`API_BASE` 指向生产 HTTPS 域名 + 小程序后台配置合法域名
 7. 微信支付回调、地图 key、虚拟号需在各自平台开通
 8. 后台「系统更新」：`UPDATE_ENABLED=true` + 配 `UPDATE_TOKEN`（随机强令牌）+ `UPDATE_REPO`（owner/repo）；用 pm2 托管进程（`pm2 start server/dist/main.js --name home-service`）以支持零停机 reload
+9. `server/.env` 配 `SELF_ORIGIN=https://你的域名`（仅用于 og:image 绝对地址 / canonical / sitemap；留空则全走相对路径，域名可移植）
 
 ## 自愈与系统更新
 
@@ -119,6 +120,16 @@ npm run dev
 - 每步 try/catch + 日志留痕（`system_logs` 表），任何一步失败不拖垮主流程
 
 后台「自愈状态」页可查看最近自愈结果、各检查项明细、系统事件日志，并手动触发。
+
+### 网站管理与 SEO（借鉴 MShop 站点设置，补齐 keywords）
+管理后台「网站管理」页配置 **LOGO / 网站标题 / SEO 关键词 / 网站简介 / 品牌标语**：
+- 存 `system_configs.site_info`（JSON，DB 唯一真相源），启动自愈只补种子不覆盖已改值
+- LOGO 走 `/api/upload/image` 上传，预览后立即写入表单，点「保存并生效」才落库
+- 匿名读 `GET /api/public/config/site_info`（白名单，仅此键可读，带 `X-Silent-Auth` 失败不踢登录）；管理员读写 `GET/PUT /api/system/site`
+- 保存后**立即重烘** `client/dist/index.html`：`<title>` / `description` / `keywords` / `og:*` / `canonical` / favicon / `#seo-summary` 静态正文（爬虫可读，Vue 挂载后无感替换）
+- 三个烘焙入口共用同一份实现：后台保存、服务启动、部署脚本；CLI 可手动执行 `npm run seo`
+- 客户端运行时从公开接口刷新 meta/og/favicon，并按路由重算标题（页面名 · 站点名）
+- 域名不写死：只有配了 `SELF_ORIGIN` 才生成绝对 og:image / canonical / sitemap.xml / robots.txt；同源资源一律相对路径
 
 ### 数据库迁移（版本化，可审计）
 补列/补索引/数据回填统一登记在 `schema_migrations` 表（id / 分组 / 说明 / 状态 / 耗时 / 错误 / 时间），

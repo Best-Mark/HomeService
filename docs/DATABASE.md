@@ -61,6 +61,7 @@ orderId + workerId + amount + commissionRate + workMinutes + status + retentionB
 
 ### system_configs（配置真相源）
 key + value + description。启动自愈 INSERT OR IGNORE，后台可改。
+`site_info` 的 value 为 JSON：`{ logo, title, keywords, description, slogan }`（网站管理页维护，供 SEO 烘焙与客户端运行时读取；匿名接口仅白名单此键）。
 
 ## 索引与约束
 

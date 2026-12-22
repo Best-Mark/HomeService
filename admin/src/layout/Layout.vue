@@ -24,6 +24,9 @@
         <el-menu-item index="/finance">
           <el-icon><Wallet /></el-icon><span>财务结算</span>
         </el-menu-item>
+        <el-menu-item index="/site">
+          <el-icon><Monitor /></el-icon><span>网站管理</span>
+        </el-menu-item>
         <el-menu-item index="/settings">
           <el-icon><Setting /></el-icon><span>系统配置</span>
         </el-menu-item>
@@ -53,7 +56,7 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
-import { DataBoard, List, User, OfficeBuilding, Wallet, Setting, MagicStick, Refresh } from '@element-plus/icons-vue';
+import { DataBoard, List, User, OfficeBuilding, Wallet, Monitor, Setting, MagicStick, Refresh } from '@element-plus/icons-vue';
 
 const route = useRoute();
 const router = useRouter();

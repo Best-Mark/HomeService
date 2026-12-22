@@ -20,6 +20,7 @@
     "build:client": "npm -w client run build",
     "build": "npm run build:server && npm run build:admin && npm run build:client",
     "migrate": "npm -w server run migrate",
+    "seo": "npm -w server run seo",
     "deploy": "node deploy/deploy-git.js",
     "check:git": "node deploy/check-remote.js",
     "hooks:install": "git config core.hooksPath .githooks",
