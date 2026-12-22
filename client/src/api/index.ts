@@ -65,6 +65,8 @@ export const api = {
   meta: () => http.get('/users/meta', {}, { headers: { 'X-Silent-Auth': '1' } }),
 
   // 师傅
+  verifyCertificate: (code: string, phone: string) =>
+    http.post('/training/certificates/verify', { code, phone }),
   registerWorker: (data: any) => http.post('/workers/register', data),
   workerMe: () => http.get('/workers/me'),
   setWorkerStatus: (status: number) => http.put('/workers/status', { status }),

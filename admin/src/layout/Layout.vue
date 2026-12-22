@@ -18,6 +18,9 @@
         <el-menu-item index="/workers">
           <el-icon><User /></el-icon><span>师傅管理</span>
         </el-menu-item>
+        <el-menu-item index="/certificates">
+          <el-icon><Tickets /></el-icon><span>结业证书</span>
+        </el-menu-item>
         <el-menu-item index="/companies">
           <el-icon><OfficeBuilding /></el-icon><span>企业管理</span>
         </el-menu-item>
@@ -59,7 +62,7 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
-import { DataBoard, List, User, OfficeBuilding, Wallet, Monitor, Grid, Setting, MagicStick, Refresh } from '@element-plus/icons-vue';
+import { DataBoard, List, User, Tickets, OfficeBuilding, Wallet, Monitor, Grid, Setting, MagicStick, Refresh } from '@element-plus/icons-vue';
 
 const route = useRoute();
 const router = useRouter();

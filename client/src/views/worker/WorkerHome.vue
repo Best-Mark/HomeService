@@ -8,18 +8,29 @@
 
     <section v-if="!worker" class="card rise rise-1">
       <div class="section-title" style="margin:0">成为认证师傅</div>
-      <p class="muted">凭结业证书码开通接单、推广与提现能力。</p>
+      <p class="muted">凭培训机构发放的结业证书码上岗，技能以证书认可的工种为准。</p>
       <div class="field-label">手机号</div>
-      <input v-model="form.phone" class="input" maxlength="11" placeholder="注册手机号" />
+      <input v-model="form.phone" class="input" maxlength="11" placeholder="注册手机号" @input="clearCert" />
       <div class="field-label">结业证书码</div>
-      <input v-model="form.certificateCode" class="input" placeholder="HT-XXXX-XXXX-XXXX" />
+      <div class="cert-row">
+        <input v-model="form.certificateCode" class="input" placeholder="HT-XXXX-XXXX-XXXX" @input="clearCert" />
+        <button class="cert-verify" :disabled="verifying || busy || !form.phone || !form.certificateCode" @click="verifyCert">
+          {{ verifying ? '校验中…' : '校验证书' }}
+        </button>
+      </div>
+      <div v-if="certSkills.length" class="cert-skills">
+        <div class="field-label">证书认可工种</div>
+        <div class="skill-tags">
+          <span v-for="skill in certSkills" :key="skill" class="tag">{{ skill }}</span>
+        </div>
+        <div class="muted tiny">认证后按以上工种接单，不可自行添加未培训技能</div>
+      </div>
       <div class="field-label">姓名</div>
-      <input v-model="form.realName" class="input" placeholder="真实姓名" />
-      <div class="field-label">擅长技能</div>
-      <input v-model="form.skills" class="input" placeholder="日常保洁,深度保洁" />
-      <button class="btn-primary" style="margin-top:18px" :disabled="busy" @click="register">
+      <input v-model="form.realName" class="input" placeholder="真实姓名（留空则用证书姓名）" />
+      <button class="btn-primary" style="margin-top:18px" :disabled="busy || !certSkills.length" @click="register">
         {{ busy ? '正在提交…' : '提交认证，开启师傅端 ›' }}
       </button>
+      <p v-if="!certSkills.length" class="muted tiny">请先校验证书，确认可接单工种后再提交认证。</p>
     </section>
 
     <template v-else>
@@ -90,7 +101,9 @@ import { showToast } from '@/utils/toast';
 const worker = ref<any>(null);
 const data = ref<any>(null);
 const busy = ref(false);
-const form = reactive({ phone: '', certificateCode: '', realName: '', skills: '' });
+const verifying = ref(false);
+const certSkills = ref<string[]>([]);
+const form = reactive({ phone: '', certificateCode: '', realName: '' });
 
 const recent = computed(() => data.value?.recentOrders || []);
 
@@ -111,17 +124,44 @@ async function load() {
 
 onMounted(load);
 
+function clearCert() {
+  certSkills.value = [];
+}
+
+/** 校验证书并读取认可工种：按钮 disabled + verifying 守卫成对防重入。 */
+async function verifyCert() {
+  if (verifying.value || busy.value) return;
+  if (!/^1\d{10}$/.test(form.phone)) return showToast('请输入正确手机号', 'error');
+  if (!form.certificateCode.trim()) return showToast('请输入结业证书码', 'error');
+  verifying.value = true;
+  try {
+    const cert = await api.verifyCertificate(form.certificateCode.trim().toUpperCase(), form.phone);
+    certSkills.value = ((cert?.skills ?? []) as string[]).map((skill) => String(skill));
+    if (!certSkills.value.length) {
+      showToast('该证书未绑定工种，请联系培训机构', 'error');
+    } else {
+      showToast(`已确认证书工种：${certSkills.value.join('、')}`, 'success');
+    }
+  } catch (e) {
+    certSkills.value = [];
+    showToast((e as Error).message || '证书校验失败', 'error');
+  } finally {
+    verifying.value = false;
+  }
+}
+
 async function register() {
-  if (busy.value) return;
+  if (busy.value || !certSkills.value.length) return;
   if (!/^1\d{10}$/.test(form.phone)) return showToast('请输入正确手机号', 'error');
   if (!form.certificateCode.trim()) return showToast('请输入结业证书码', 'error');
   busy.value = true;
   try {
+    // 技能由服务端按证书写入，前端不再自填
     worker.value = await api.registerWorker({
       certificateCode: form.certificateCode.trim().toUpperCase(),
       phone: form.phone,
       realName: form.realName,
-      skills: form.skills.split(/[,，]/).map((s) => s.trim()).filter(Boolean),
+      skills: [],
     });
     showToast('认证提交成功，开始接单吧', 'success');
     await load();
@@ -165,4 +205,11 @@ async function toggleStatus() {
 .status-btn { width: 100%; margin-top: 12px; border: 1px solid var(--border-strong); background: #fff; color: var(--brand-dark); border-radius: var(--r-md); padding: 11px; font-weight: 600; }
 .order-row { padding: 12px 0; border-top: 1px solid var(--border); }
 .field-label { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.cert-row { display: flex; gap: 8px; align-items: stretch; }
+.cert-row .input { flex: 1; min-width: 0; }
+.cert-verify { flex: 0 0 auto; border: 1px solid var(--brand); background: var(--brand-wash); color: var(--brand-dark); border-radius: var(--r-md); padding: 0 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.cert-verify:disabled { opacity: 0.5; }
+.cert-skills { margin-top: 12px; padding: 12px; background: var(--brand-wash); border-radius: var(--r-md); }
+.skill-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 6px; }
+.muted.tiny { font-size: 12px; }
 </style>

@@ -62,6 +62,12 @@ export const api = {
   setConfig: (key: string, value: string) => http.put('/users/config', { key, value }),
   serviceTypes: () => http.get('/users/service-types'),
   saveServiceTypes: (items: any[]) => http.put('/users/service-types', { items }),
+  institutions: () => http.get('/users/institutions'),
+
+  // 培训准入：按工种批量发证 / 证书管理
+  batchIssueCertificates: (data: any) => http.post('/training/certificates/batch', data),
+  listCertificates: (query?: any) => http.get('/training/certificates', query),
+  revokeCertificate: (id: number) => http.post(`/training/certificates/${id}/revoke`),
   companies: () => http.get('/companies/list'),
   approveCompany: (id: number, verified: number) =>
     http.put(`/companies/${id}/approve`, { verified }),

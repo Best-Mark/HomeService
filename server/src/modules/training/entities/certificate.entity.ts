@@ -18,8 +18,15 @@ export class Certificate {
   @Column({ length: 32, comment: 'HT-XXXX-XXXX-XXXX' })
   code: string;
 
+  @Index()
+  @Column({ length: 32, nullable: true, comment: '批量发证批次号' })
+  batchNo: string | null;
+
   @Column({ comment: '发证培训机构（users.id，角色 institution）' })
   institutionId: number;
+
+  @Column({ type: 'simple-json', nullable: true, comment: '证书认可的培训工种（师傅技能唯一来源）' })
+  skills: string[] | null;
 
   @Column({ length: 64 })
   traineeName: string;

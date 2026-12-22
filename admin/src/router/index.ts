@@ -18,6 +18,7 @@ const router = createRouter({
         { path: '', name: 'Overview', component: () => import('@/views/Overview.vue'), meta: { title: '概览' } },
         { path: 'orders', name: 'Orders', component: () => import('@/views/Orders.vue'), meta: { title: '订单管理' } },
         { path: 'workers', name: 'Workers', component: () => import('@/views/Workers.vue'), meta: { title: '师傅管理' } },
+        { path: 'certificates', name: 'Certificates', component: () => import('@/views/Certificates.vue'), meta: { title: '结业证书' } },
         { path: 'companies', name: 'Companies', component: () => import('@/views/Companies.vue'), meta: { title: '企业管理' } },
         { path: 'finance', name: 'Finance', component: () => import('@/views/Finance.vue'), meta: { title: '财务结算' } },
         { path: 'site', name: 'SiteSettings', component: () => import('@/views/SiteSettings.vue'), meta: { title: '网站管理' } },

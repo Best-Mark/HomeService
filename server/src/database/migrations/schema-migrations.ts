@@ -397,6 +397,32 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
     descr: '状态+有效期复合索引（大厅过滤与过期下架扫描）',
     run: addIndexIfMissing('orders', 'idx_orders_status_expires', ['status', 'expiresAt']),
   },
+  {
+    id: 'certificates.column.skills',
+    grp: 'certificates',
+    descr: '证书认可的培训工种：师傅技能以证书为准，存量证书留空兼容',
+    run: addColumnIfMissing(
+      'certificates',
+      'skills',
+      'ALTER TABLE certificates ADD COLUMN skills TEXT NULL',
+    ),
+  },
+  {
+    id: 'certificates.column.batch_no',
+    grp: 'certificates',
+    descr: '批量发证批次号，便于按批次导出与作废',
+    run: addColumnIfMissing(
+      'certificates',
+      'batchNo',
+      'ALTER TABLE certificates ADD COLUMN batchNo VARCHAR(32) NULL',
+    ),
+  },
+  {
+    id: 'certificates.index.batch_no',
+    grp: 'certificates',
+    descr: '批次号索引（批量发证检索）',
+    run: addIndexIfMissing('certificates', 'idx_certificates_batch_no', ['batchNo']),
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────

@@ -54,6 +54,14 @@ export class UsersController {
     return this.users.setConfig(dto.key, dto.value);
   }
 
+  @Get('institutions')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: '后台：培训机构账号列表（批量发证用）' })
+  institutions() {
+    return this.users.institutions();
+  }
+
   @Get('service-types')
   @UseGuards(RolesGuard)
   @Roles(UserRole.ADMIN)

@@ -171,6 +171,23 @@ export class UsersService {
     return name;
   }
 
+  /** 后台发证用：列出已申请培训机构角色的账号，手机号脱敏。 */
+  async institutions() {
+    const rows = await this.users
+      .createQueryBuilder('u')
+      .select(['u.id', 'u.nickname', 'u.phone', 'u.username', 'u.status'])
+      .where('u.roles LIKE :role', { role: '%institution%' })
+      .orderBy('u.id', 'DESC')
+      .getMany();
+    return rows.map((u) => ({
+      id: u.id,
+      nickname: u.nickname,
+      username: u.username,
+      phone: u.phone ? u.phone.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') : null,
+      status: u.status,
+    }));
+  }
+
   /** 启动自愈：确保超级管理员存在（幂等，已有则跳过，绝不覆盖改过的密码）。 */
   async ensureAdmin() {
     const username = this.config.get<string>('auth.adminDefaultUsername');

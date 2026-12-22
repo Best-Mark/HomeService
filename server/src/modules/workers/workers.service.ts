@@ -30,11 +30,13 @@ export class WorkersService {
     if (existing) throw new BizException('你已经完成师傅认证', BizCode.FORBIDDEN);
 
     const cert = await this.training.verifyForRegistration(dto.certificateCode, dto.phone);
+    // 技能认可以证书为准：证书带工种时强制采用，杜绝师傅自填未培训技能；老证书无工种时兼容旧入参。
+    const skills = cert.skills.length ? cert.skills : (dto.skills ?? []);
     const worker = this.workers.create({
       userId,
       certificateCode: cert.code,
       realName: dto.realName || cert.traineeName,
-      skills: dto.skills ?? [],
+      skills,
       idCardEncrypted: dto.idCardEncrypted ?? null,
       status: WorkerStatus.RESTING,
     });
@@ -59,7 +61,21 @@ export class WorkersService {
     const worker = await this.workers.findOne({ where: { userId } });
     if (!worker) throw new BizException('尚未完成师傅认证', BizCode.NOT_FOUND);
     if (patch.realName) worker.realName = patch.realName;
-    if (patch.skills) worker.skills = patch.skills;
+    if (patch.skills) {
+      // 后续改技能同样受证书约束：只能收窄或保持，不能自行新增未培训工种。
+      const cert = await this.training.certificateByCode(worker.certificateCode);
+      const allowed = cert?.skills ?? [];
+      if (allowed.length) {
+        const extra = patch.skills.filter((skill) => !allowed.includes(skill));
+        if (extra.length) {
+          throw new BizException(
+            `技能「${extra.join('、')}」不在结业证书授权范围内，请先完成对应工种培训`,
+            BizCode.FORBIDDEN,
+          );
+        }
+      }
+      worker.skills = patch.skills;
+    }
     if (patch.serviceGrids) worker.serviceGrids = patch.serviceGrids;
     await this.workers.save(worker);
     return this.serialize(worker);
