@@ -165,6 +165,9 @@ function goDiscover(skill: string) {
 .trust-item strong { display: block; font-size: 17px; color: var(--brand-dark); }
 .trust-item span { font-size: 11px; color: var(--muted); }
 .service-grid { gap: 12px; }
+@media (max-width: 1023px), (pointer: coarse) {
+  .service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
 .service-item {
   position: relative; text-align: left; cursor: pointer; margin: 0; padding: 18px 16px 20px;
   display: flex; flex-direction: column; align-items: flex-start;
