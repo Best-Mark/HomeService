@@ -92,6 +92,14 @@ export const ORDER_STATUS_LABEL: Record<number, string> = {
   9: '已取消',
 };
 
+/** 结算状态标签：前端从 /users/meta 读取，避免各端硬编码。 */
+export const SETTLEMENT_STATUS_LABEL: Record<number, string> = {
+  0: '待结算',
+  1: '已结算',
+  2: '已打款',
+  3: '结算失败',
+};
+
 /** 服务类型目录项：key 即入库 serviceType，历史存量按中文名精确匹配。 */
 export interface ServiceTypeItem {
   key: string;

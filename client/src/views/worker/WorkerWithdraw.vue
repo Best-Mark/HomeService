@@ -11,7 +11,11 @@
       <div class="wallet-amount">¥ {{ wallet.available || '0.00' }}</div>
       <div class="wallet-foot">
         <span>累计结算 ¥{{ wallet.earned || '0.00' }}</span>
+        <span>待结算 ¥{{ wallet.unsettled || '0.00' }}</span>
         <span>待审核 ¥{{ wallet.pending || '0.00' }}</span>
+      </div>
+      <div v-if="Number(wallet.unsettled || 0) > 0" class="wallet-note">
+        待结算收入暂不可提现，结算完成后自动进入可提现余额。
       </div>
     </section>
 
@@ -180,6 +184,7 @@ async function cancel(row: any) {
 .wallet-label { font-size: 12px; opacity: 0.85; }
 .wallet-amount { font-size: 34px; font-weight: 700; margin: 4px 0 12px; }
 .wallet-foot { display: flex; gap: 18px; font-size: 12px; opacity: 0.9; border-top: 1px solid rgba(255,255,255,.25); padding-top: 10px; }
+.wallet-note { margin-top: 10px; font-size: 12px; color: #fff3df; background: rgba(255,255,255,.16); border-radius: var(--r-md); padding: 8px 10px; }
 .account-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border); }
 .link { border: 0; background: transparent; color: var(--brand); font-size: 13px; }
 .form-box { margin-top: 12px; padding: 14px; background: var(--brand-wash); border-radius: var(--r-md); }

@@ -28,7 +28,7 @@
           <div>
             <div class="hero-label">可提现收入</div>
             <div class="hero-amount">¥ {{ data?.wallet?.available || '0.00' }}</div>
-            <div class="hero-note">累计结算 ¥{{ data?.wallet?.earned || '0.00' }} · 待审核 ¥{{ data?.wallet?.pending || '0.00' }}</div>
+            <div class="hero-note">累计结算 ¥{{ data?.wallet?.earned || '0.00' }} · 待结算 ¥{{ data?.wallet?.unsettled || '0.00' }} · 待审核 ¥{{ data?.wallet?.pending || '0.00' }}</div>
           </div>
           <RouterLink to="/worker/withdraw" class="hero-btn">去提现 ›</RouterLink>
         </div>
@@ -75,6 +75,7 @@
             <span class="tag">{{ label(order.status) }}</span>
           </div>
           <div class="muted">订单号 {{ order.orderNo }} · ¥{{ order.amount }}</div>
+          <div class="muted tiny">结算：{{ order.settlementStatusLabel || '待结算' }}</div>
         </div>
       </section>
     </template>

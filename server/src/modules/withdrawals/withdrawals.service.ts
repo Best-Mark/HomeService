@@ -32,8 +32,18 @@ export class WithdrawalsService {
   async wallet(userId: number) {
     const worker = await this.workers.me(userId);
     const rows = await this.settlements.find({ where: { workerId: worker.id } });
+    // 只有“已结算/已打款”且未处于质保金冻结批次的流水才计入可提现。
     const earned = rows
-      .filter((row) => [SettlementStatus.CALCULATED, SettlementStatus.PAID].includes(row.status))
+      .filter(
+        (row) =>
+          [SettlementStatus.CALCULATED, SettlementStatus.PAID].includes(row.status) && !row.retentionBatch,
+      )
+      .reduce((sum, row) => sum + Number(row.amount), 0);
+    const unsettled = rows
+      .filter(
+        (row) =>
+          ![SettlementStatus.CALCULATED, SettlementStatus.PAID].includes(row.status) || Boolean(row.retentionBatch),
+      )
       .reduce((sum, row) => sum + Number(row.amount), 0);
 
     const history = await this.withdrawals.find({ where: { workerId: worker.id } });
@@ -52,6 +62,7 @@ export class WithdrawalsService {
 
     return {
       earned: earned.toFixed(2),
+      unsettled: unsettled.toFixed(2),
       withdrawn: paid.toFixed(2),
       available: Math.max(0, earned - paid).toFixed(2),
       pending: pending.toFixed(2),
@@ -112,7 +123,8 @@ export class WithdrawalsService {
       throw new BizException(`单笔最低提现 ${wallet.minAmount} 元`, BizCode.FORBIDDEN);
     }
     if (amount > Number(wallet.available)) {
-      throw new BizException('可提现余额不足', BizCode.INSUFFICIENT_BALANCE);
+      const hint = Number(wallet.unsettled) > 0 ? `，未结算 ¥${wallet.unsettled} 暂不可提现` : '';
+      throw new BizException(`可提现余额不足${hint}`, BizCode.INSUFFICIENT_BALANCE);
     }
     if (wallet.todayUsed >= wallet.dailyLimit) {
       throw new BizException(`今日提现次数已达上限 ${wallet.dailyLimit} 次`, BizCode.FORBIDDEN);

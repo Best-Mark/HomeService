@@ -7,6 +7,8 @@ import {
   ORDER_STATUS_LABEL,
   OrderStatus,
   OrderType,
+  SettlementStatus,
+  SETTLEMENT_STATUS_LABEL,
   ServiceTypeItem,
   UserRole,
   UserStatus,
@@ -87,6 +89,8 @@ export class UsersService {
       orderType: OrderType,
       orderStatus: OrderStatus,
       orderStatusLabel: ORDER_STATUS_LABEL,
+      settlementStatus: SettlementStatus,
+      settlementStatusLabel: SETTLEMENT_STATUS_LABEL,
       serviceTypes: await this.serviceTypes(),
     };
   }

@@ -40,13 +40,22 @@
             <strong>{{ order.serviceType || '家政服务' }}</strong>
             <div class="muted">订单号 {{ order.orderNo }}</div>
           </div>
-          <span class="tag">{{ label(order.status) }}</span>
+          <div class="tag-col">
+            <span class="tag">{{ label(order.status) }}</span>
+            <span v-if="tab === 'mine'" class="tag settle" :class="{ warm: order.settlementStatus === 0 || order.withdrawalBlocked }">
+              {{ order.settlementStatusLabel }}
+            </span>
+          </div>
         </div>
         <div class="order-desc">{{ order.description || '客户已填写服务需求' }}</div>
         <div class="row between meta">
           <span>¥{{ order.amount }}</span>
           <span>{{ order.distanceText || maskAddress(order.address) }}</span>
           <span v-if="order.etaMinutes">约 {{ order.etaMinutes }} 分钟</span>
+        </div>
+        <div class="settle-meta">
+          结算状态：{{ order.settlementStatusLabel || '待结算' }}
+          <span v-if="order.settlementAmount !== null">· 结算 ¥{{ order.settlementAmount }}</span>
         </div>
         <div class="actions">
           <button v-if="tab === 'hall'" class="act primary" :disabled="busyId === order.id" @click="act(order, 'accept')">
@@ -56,16 +65,37 @@
             <button v-if="order.status === 3" class="act primary" :disabled="busyId === order.id" @click="act(order, 'check-in')">上门签到</button>
             <button v-if="order.status === 4" class="act primary" :disabled="busyId === order.id" @click="act(order, 'start')">开始服务</button>
             <button v-if="[4, 5, 6].includes(order.status)" class="act warm" :disabled="busyId === order.id" @click="act(order, 'finish')">完成服务</button>
+            <button v-if="order.acceptedAt || order.checkedInAt || order.startedAt || order.completedAt" class="act" @click="openRecord(order)">服务记录</button>
           </template>
         </div>
       </div>
     </div>
+
+    <BottomSheet v-model="recordOpen" title="服务记录">
+      <div v-if="recordOrder" class="timeline">
+        <div v-for="item in recordTimeline" :key="item.key" class="timeline-row">
+          <span class="timeline-dot"></span>
+          <div>
+            <strong>{{ item.label }}</strong>
+            <div class="muted">{{ item.time || '未记录' }}</div>
+          </div>
+        </div>
+        <div class="timeline-settle">
+          结算状态：{{ recordOrder.settlementStatusLabel || '待结算' }}
+          <span v-if="recordOrder.settlementAmount !== null">· ¥{{ recordOrder.settlementAmount }}</span>
+        </div>
+        <div v-if="recordOrder.settlementStatus === 0 || recordOrder.withdrawalBlocked" class="muted tiny">
+          未结算收入暂不可提现，结算完成后自动进入可提现余额。
+        </div>
+      </div>
+    </BottomSheet>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { api } from '@/api';
+import BottomSheet from '@/components/BottomSheet.vue';
 import { showConfirm, showToast } from '@/utils/toast';
 
 const tab = ref<'mine' | 'hall'>('mine');
@@ -82,8 +112,21 @@ const hall = ref<any[]>([]);
 const loading = ref(false);
 const busyId = ref<number | null>(null);
 const location = ref({ lat: 0, lng: 0 });
+const recordOpen = ref(false);
+const recordOrder = ref<any>(null);
 
 const list = computed(() => (tab.value === 'mine' ? mine.value : hall.value));
+const recordTimeline = computed(() => {
+  const o = recordOrder.value;
+  if (!o) return [];
+  return [
+    { key: 'created', label: '客户发布需求', time: fmt(o.createdAt) },
+    { key: 'accepted', label: '师傅接单', time: fmt(o.acceptedAt) },
+    { key: 'checkin', label: '上门签到', time: fmt(o.checkedInAt) },
+    { key: 'start', label: '开始服务', time: fmt(o.startedAt) },
+    { key: 'done', label: '完成服务', time: fmt(o.completedAt) },
+  ];
+});
 
 const LABELS: Record<number, string> = {
   0: '待支付', 1: '待派单', 2: '匹配中', 3: '待签到', 4: '已签到',
@@ -94,6 +137,16 @@ function maskAddress(address: unknown) {
   const text = String(address || '');
   if (!text || text.length <= 8) return '服务地点已隐藏';
   return `${text.slice(0, 6)}…${text.slice(-4)}`;
+}
+function fmt(value: unknown) {
+  if (!value) return '';
+  const d = new Date(String(value));
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function openRecord(order: any) {
+  recordOrder.value = order;
+  recordOpen.value = true;
 }
 
 async function loadMine() {
@@ -166,4 +219,14 @@ onMounted(loadMine);
 .act.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
 .act.warm { background: var(--accent-soft); border-color: #f1d9c6; color: #b96a3d; }
 .act:disabled { opacity: 0.6; }
+.tag-col { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.tag.settle { background: var(--brand-soft); color: var(--brand-dark); }
+.tag.settle.warm { background: #fff3df; color: #a86a20; }
+.settle-meta { margin-top: 6px; font-size: 12px; color: var(--muted); }
+.timeline { padding: 4px 0; }
+.timeline-row { display: flex; gap: 12px; padding: 10px 0 10px 2px; border-left: 1px solid var(--border); margin-left: 5px; }
+.timeline-row:last-of-type { border-left-color: transparent; }
+.timeline-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--brand); margin-left: -7px; margin-top: 4px; flex: 0 0 auto; }
+.timeline-row strong { font-size: 14px; }
+.timeline-settle { margin-top: 12px; padding: 12px; background: var(--brand-wash); border-radius: var(--r-md); color: var(--brand-dark); font-weight: 600; }
 </style>

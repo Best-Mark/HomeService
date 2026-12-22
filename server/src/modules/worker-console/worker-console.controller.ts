@@ -1,11 +1,17 @@
 import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
-import { OrderStatus, UserRole } from '../../common/constants';
+import {
+  OrderStatus,
+  SettlementStatus,
+  SETTLEMENT_STATUS_LABEL,
+  UserRole,
+} from '../../common/constants';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { BizException, BizCode } from '../../common/responses/biz.exception';
 import { OrdersService } from '../orders/orders.service';
+import { Settlement } from '../settlement/entities/settlement.entity';
 import { SettlementService } from '../settlement/settlement.service';
 import { WithdrawalsService } from '../withdrawals/withdrawals.service';
 import { WorkerServicesService } from '../worker-services/worker-services.service';
@@ -32,10 +38,11 @@ export class WorkerConsoleController {
   @ApiOperation({ summary: '师傅端首页：档案 + 钱包 + 订单概览 + 常用操作' })
   async overview(@Req() req: AuthedRequest) {
     const worker = await this.workers.me(req.user.id);
-    const [wallet, orders, services] = await Promise.all([
+    const [wallet, orders, services, settlements] = await Promise.all([
       this.withdrawals.wallet(req.user.id),
       this.orders.listWorker(worker.id),
       this.services.mine(req.user.id),
+      this.settlements.byWorker(worker.id),
     ]);
     const counts = {
       ongoing: orders.filter((o) =>
@@ -48,7 +55,7 @@ export class WorkerConsoleController {
       worker,
       wallet,
       counts,
-      recentOrders: orders.slice(0, 5),
+      recentOrders: this.decorateOrders(orders.slice(0, 5), settlements),
       serviceCount: services.length,
       onlineServiceCount: services.filter((s) => s.status === 1).length,
     };
@@ -58,7 +65,11 @@ export class WorkerConsoleController {
   @ApiOperation({ summary: '我的订单（支持状态筛选）' })
   async listOrders(@Req() req: AuthedRequest) {
     const worker = await this.workers.me(req.user.id);
-    return this.orders.listWorker(worker.id);
+    const [orders, settlements] = await Promise.all([
+      this.orders.listWorker(worker.id),
+      this.settlements.byWorker(worker.id),
+    ]);
+    return this.decorateOrders(orders, settlements);
   }
 
   @Get('orders/:id')
@@ -67,7 +78,9 @@ export class WorkerConsoleController {
     const worker = await this.workers.me(req.user.id);
     const detail = await this.orders.detail(Number(id));
     if (detail.workerId !== worker.id) throw new BizException('不是你的订单', BizCode.FORBIDDEN);
-    return { ...detail, address: maskAddress(detail.address) };
+    const settlements = await this.settlements.byOrder(Number(id));
+    const decorated = this.decorateOrders([detail], settlements)[0];
+    return { ...decorated, address: maskAddress(detail.address) };
   }
 
   @Post('orders/:id/accept')
@@ -98,6 +111,27 @@ export class WorkerConsoleController {
     const order = await this.orders.finishByWorker(Number(id), worker.id);
     const settlement = await this.settlements.settleOrder(order.id);
     return { order, settlement };
+  }
+
+  /** 订单列表统一附加结算状态：未生成流水也显示“待结算”，不隐藏任何订单。 */
+  private decorateOrders(orders: any[], settlements: Settlement[]) {
+    const byOrder = new Map<number, Settlement>();
+    for (const row of settlements) {
+      if (!byOrder.has(row.orderId)) byOrder.set(row.orderId, row);
+    }
+    return orders.map((order) => {
+      const row = byOrder.get(order.id);
+      const status = row?.status ?? SettlementStatus.PENDING;
+      const withdrawalBlocked = Boolean(row?.retentionBatch);
+      return {
+        ...order,
+        settlementStatus: status,
+        settlementStatusLabel: withdrawalBlocked ? '质保金冻结中' : SETTLEMENT_STATUS_LABEL[status] || '待结算',
+        settlementAmount: row ? Number(row.amount) : null,
+        settlementNo: row?.settlementNo ?? null,
+        withdrawalBlocked,
+      };
+    });
   }
 }
 

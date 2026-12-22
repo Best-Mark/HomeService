@@ -68,10 +68,16 @@ export class Order {
   @Column({ type: 'int', default: 5000, comment: '智能匹配半径（米）' })
   matchRadius: number;
 
+  @Column({ type: 'datetime', nullable: true, comment: '师傅接单时间' })
+  acceptedAt: Date | null;
+
   @Column({ type: 'datetime', nullable: true, comment: '师傅上门签到时间' })
   checkedInAt: Date | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'datetime', nullable: true, comment: '师傅开始服务时间' })
+  startedAt: Date | null;
+
+  @Column({ type: 'datetime', nullable: true, comment: '师傅完工时间' })
   completedAt: Date | null;
 
   @CreateDateColumn()

@@ -195,6 +195,7 @@ export class OrdersService {
 
       order.workerId = workerId;
       order.status = OrderStatus.ACCEPTED;
+      order.acceptedAt = new Date();
       await manager.save(order);
       return this.serialize(order);
     });
@@ -224,7 +225,11 @@ export class OrdersService {
   async startService(orderId: number, workerId: number) {
     const order = await this.orders.findOne({ where: { id: orderId } });
     if (!order || order.workerId !== workerId) throw new BizException('订单不存在', BizCode.FORBIDDEN);
+    if (order.status !== OrderStatus.CHECKED_IN) {
+      throw new BizException('请先上门签到再开始服务', BizCode.ORDER_STATE);
+    }
     order.status = OrderStatus.IN_SERVICE;
+    order.startedAt = new Date();
     await this.orders.save(order);
     return this.serialize(order);
   }
@@ -282,6 +287,10 @@ export class OrdersService {
       status: o.status,
       paymentStatus: o.paymentStatus,
       serviceAt: o.serviceAt,
+      acceptedAt: o.acceptedAt,
+      checkedInAt: o.checkedInAt,
+      startedAt: o.startedAt,
+      completedAt: o.completedAt,
       address: o.address,
       matchRadius: o.matchRadius,
       workerId: o.workerId,

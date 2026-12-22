@@ -296,6 +296,24 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
       'ALTER TABLE orders ADD COLUMN matchRadius INTEGER NOT NULL DEFAULT 5000',
     ),
   },
+  {
+    id: 'orders.column.service_timeline',
+    grp: 'orders',
+    descr: '订单服务记录：接单/开工时间（签到与完工已有）',
+    run: async (ctx) => {
+      const accepted = await addColumnIfMissing(
+        'orders',
+        'acceptedAt',
+        'ALTER TABLE orders ADD COLUMN acceptedAt DATETIME NULL',
+      )(ctx);
+      const started = await addColumnIfMissing(
+        'orders',
+        'startedAt',
+        'ALTER TABLE orders ADD COLUMN startedAt DATETIME NULL',
+      )(ctx);
+      return { changed: accepted.changed || started.changed };
+    },
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────

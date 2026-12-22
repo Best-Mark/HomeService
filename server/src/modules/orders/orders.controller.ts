@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
+import { SettlementService } from '../settlement/settlement.service';
 import { WorkersService } from '../workers/workers.service';
 import { CheckInDto, CreateOrderDto, HallQuery } from './dto/order.dto';
 import { OrdersService } from './orders.service';
@@ -15,6 +16,7 @@ export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly workers: WorkersService,
+    private readonly settlements: SettlementService,
   ) {}
 
   @Post('retail')
@@ -83,7 +85,10 @@ export class OrdersController {
 
   @Post(':id/complete')
   @ApiOperation({ summary: '用户验收完成' })
-  complete(@Req() req: AuthedRequest, @Param('id') id: number) {
-    return this.orders.complete(Number(id), req.user.id);
+  async complete(@Req() req: AuthedRequest, @Param('id') id: number) {
+    const order = await this.orders.complete(Number(id), req.user.id);
+    // 幂等：师傅端完工已生成流水时直接复用，未生成则补建，避免验收后无人分账。
+    await this.settlements.settleOrder(Number(id));
+    return order;
   }
 }
