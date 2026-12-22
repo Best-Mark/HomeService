@@ -22,6 +22,7 @@ const biz_exception_1 = require("../../common/responses/biz.exception");
 const crypto_1 = require("../../common/utils/crypto");
 const id_1 = require("../../common/utils/id");
 const system_config_entity_1 = require("./entities/system-config.entity");
+const site_config_1 = require("../system/site-config");
 const user_entity_1 = require("./entities/user.entity");
 let UsersService = class UsersService {
     users;
@@ -83,7 +84,7 @@ let UsersService = class UsersService {
         await this.users.update(userId, { phone, phoneHash });
         return { bound: true };
     }
-    meta() {
+    async meta() {
         return {
             userRoles: constants_1.UserRole,
             userStatus: constants_1.UserStatus,
@@ -91,7 +92,97 @@ let UsersService = class UsersService {
             orderType: constants_1.OrderType,
             orderStatus: constants_1.OrderStatus,
             orderStatusLabel: constants_1.ORDER_STATUS_LABEL,
+            settlementStatus: constants_1.SettlementStatus,
+            settlementStatusLabel: constants_1.SETTLEMENT_STATUS_LABEL,
+            serviceTypes: await this.serviceTypes(),
         };
+    }
+    async serviceTypes() {
+        const list = await this.managedServiceTypes();
+        return list
+            .filter((item) => item.enabled)
+            .map(({ key, name, icon, desc, group }) => ({ key, name, icon, desc, group }));
+    }
+    async managedServiceTypes() {
+        const raw = await this.getConfig('service_types');
+        let source = [];
+        if (raw) {
+            try {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed))
+                    source = parsed;
+            }
+            catch {
+                source = [];
+            }
+        }
+        if (!source.length)
+            return (0, constants_1.seedServiceTypes)();
+        const seen = new Set();
+        const list = source
+            .filter((item) => item && typeof item === 'object')
+            .map((item, index) => ({
+            key: String(item.key ?? item.name ?? '').trim(),
+            name: String(item.name ?? item.key ?? '').trim(),
+            icon: String(item.icon ?? '').trim(),
+            desc: String(item.desc ?? '').trim(),
+            group: String(item.group ?? '其他服务').trim() || '其他服务',
+            enabled: item.enabled !== false,
+            sort: Number.isFinite(Number(item.sort)) ? Number(item.sort) : index + 1,
+        }))
+            .filter((item) => {
+            if (!item.key || !item.name || seen.has(item.key))
+                return false;
+            seen.add(item.key);
+            return true;
+        })
+            .sort((a, b) => a.sort - b.sort);
+        return list.length ? list : (0, constants_1.seedServiceTypes)();
+    }
+    async saveManagedServiceTypes(items) {
+        const list = (items || []).map((item, index) => ({
+            key: String(item.key ?? '').trim(),
+            name: String(item.name ?? '').trim(),
+            icon: String(item.icon ?? '').trim(),
+            desc: String(item.desc ?? '').trim(),
+            group: String(item.group ?? '其他服务').trim() || '其他服务',
+            enabled: item.enabled !== false,
+            sort: Number.isFinite(Number(item.sort)) ? Number(item.sort) : index + 1,
+        }));
+        if (!list.length)
+            throw new biz_exception_1.BizException('至少保留一个服务分类');
+        if (list.some((item) => !item.key))
+            throw new biz_exception_1.BizException('分类标识不能为空');
+        if (new Set(list.map((item) => item.key)).size !== list.length) {
+            throw new biz_exception_1.BizException('分类标识不能重复');
+        }
+        if (!list.some((item) => item.enabled))
+            throw new biz_exception_1.BizException('至少启用一个服务分类');
+        await this.setConfig('service_types', JSON.stringify(list));
+        return { total: list.length, enabled: list.filter((item) => item.enabled).length };
+    }
+    async assertServiceType(value) {
+        const name = String(value ?? '').trim();
+        const allowed = await this.serviceTypes();
+        if (!allowed.some((item) => item.key === name)) {
+            throw new biz_exception_1.BizException('不支持的服务类型，请从列表中选择');
+        }
+        return name;
+    }
+    async institutions() {
+        const rows = await this.users
+            .createQueryBuilder('u')
+            .select(['u.id', 'u.nickname', 'u.phone', 'u.username', 'u.status'])
+            .where('u.roles LIKE :role', { role: '%institution%' })
+            .orderBy('u.id', 'DESC')
+            .getMany();
+        return rows.map((u) => ({
+            id: u.id,
+            nickname: u.nickname,
+            username: u.username,
+            phone: u.phone ? u.phone.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') : null,
+            status: u.status,
+        }));
     }
     async ensureAdmin() {
         const username = this.config.get('auth.adminDefaultUsername');
@@ -114,10 +205,22 @@ let UsersService = class UsersService {
             { key: 'commission_rate', value: '10', description: '平台佣金比例 %' },
             { key: 'lbs_fence_radius_m', value: '200', description: '上门签到围栏半径（米）' },
             { key: 'lbs_default_radius_m', value: '5000', description: '抢单大厅默认距离筛选（米）' },
+            {
+                key: 'service_types',
+                value: JSON.stringify((0, constants_1.seedServiceTypes)()),
+                description: '服务类型目录（后台管理启停/排序，客户发布/师傅推广/C端展示共用）',
+            },
             { key: 'max_concurrent_orders', value: '5', description: '师傅同时进行中订单上限（防囤单）' },
             { key: 'retention_days', value: '30', description: '商单质保金冻结天数' },
             { key: 'insurance_enabled', value: 'true', description: '商单强制投保开关' },
             { key: 'leader_commission_rate', value: '8', description: '领班管理提成比例 %' },
+            { key: 'site_info', value: JSON.stringify(site_config_1.DEFAULT_SITE_INFO), description: '网站管理：LOGO/标题/关键词/简介（SEO）' },
+            { key: 'withdraw_min_amount', value: '10', description: '师傅单笔最低提现金额（元）' },
+            { key: 'withdraw_daily_limit', value: '3', description: '师傅每日提现次数上限' },
+            { key: 'order_auto_confirm_hours', value: '24', description: '待验收订单超时自动确认（小时）' },
+            { key: 'lead_ttl_hours', value: '72', description: '发布需求默认有效期（小时），到期未接单自动下架' },
+            { key: 'direct_confirm_hours', value: '2', description: '指定师傅确认订单超时（小时），超时转用户决策' },
+            { key: 'direct_decision_hours', value: '2', description: '指定单被拒/超时后用户决策超时（小时），不选则自动取消退款' },
         ];
         for (const seed of seeds) {
             const exists = await this.configs.findOne({ where: { key: seed.key } });

@@ -1,5 +1,5 @@
 import { Request } from 'express';
-import { LocationDto, NearbyQuery, RegisterWorkerDto, UpdateWorkerDto, WorkerStatusDto } from './dto/worker.dto';
+import { ClaimCertificateDto, IdentityOcrDto, IdentityPhotoQuery, LocationDto, NearbyQuery, RegisterWorkerDto, UpdateWorkerDto, VerifyIdentityDto, WorkerStatusDto } from './dto/worker.dto';
 import { WorkersService } from './workers.service';
 interface AuthedRequest extends Request {
     user: {
@@ -14,8 +14,16 @@ export declare class WorkersController {
         userId: number;
         certificateCode: string;
         realName: string;
+        idCardMasked: string;
+        identityVerified: boolean;
+        verifiedAt: Date;
+        identityPhotos: {
+            front: boolean;
+            back: boolean;
+        };
         skills: string[];
         rating: number;
+        reviewCount: number;
         completedOrders: number;
         status: import("../../common/constants").WorkerStatus;
         latitude: number;
@@ -27,8 +35,68 @@ export declare class WorkersController {
         userId: number;
         certificateCode: string;
         realName: string;
+        idCardMasked: string;
+        identityVerified: boolean;
+        verifiedAt: Date;
+        identityPhotos: {
+            front: boolean;
+            back: boolean;
+        };
         skills: string[];
         rating: number;
+        reviewCount: number;
+        completedOrders: number;
+        status: import("../../common/constants").WorkerStatus;
+        latitude: number;
+        longitude: number;
+        createdAt: Date;
+    }>;
+    claim(req: AuthedRequest, dto: ClaimCertificateDto): Promise<{
+        id: number;
+        userId: number;
+        certificateCode: string;
+        realName: string;
+        idCardMasked: string;
+        identityVerified: boolean;
+        verifiedAt: Date;
+        identityPhotos: {
+            front: boolean;
+            back: boolean;
+        };
+        skills: string[];
+        rating: number;
+        reviewCount: number;
+        completedOrders: number;
+        status: import("../../common/constants").WorkerStatus;
+        latitude: number;
+        longitude: number;
+        createdAt: Date;
+    }>;
+    uploadIdentityPhoto(req: AuthedRequest, q: IdentityPhotoQuery, file: {
+        originalname: string;
+        buffer: Buffer;
+        mimetype: string;
+    } | undefined): Promise<{
+        token: string;
+        side: import("./identity-assist.service").IdentitySide;
+        size: number;
+    }>;
+    recognizeIdentity(req: AuthedRequest, dto: IdentityOcrDto): Promise<import("./identity-assist.service").IdentityOcrResult>;
+    verifyIdentity(req: AuthedRequest, dto: VerifyIdentityDto): Promise<{
+        id: number;
+        userId: number;
+        certificateCode: string;
+        realName: string;
+        idCardMasked: string;
+        identityVerified: boolean;
+        verifiedAt: Date;
+        identityPhotos: {
+            front: boolean;
+            back: boolean;
+        };
+        skills: string[];
+        rating: number;
+        reviewCount: number;
         completedOrders: number;
         status: import("../../common/constants").WorkerStatus;
         latitude: number;
@@ -40,8 +108,16 @@ export declare class WorkersController {
         userId: number;
         certificateCode: string;
         realName: string;
+        idCardMasked: string;
+        identityVerified: boolean;
+        verifiedAt: Date;
+        identityPhotos: {
+            front: boolean;
+            back: boolean;
+        };
         skills: string[];
         rating: number;
+        reviewCount: number;
         completedOrders: number;
         status: import("../../common/constants").WorkerStatus;
         latitude: number;
@@ -61,10 +137,51 @@ export declare class WorkersController {
         skills: string[];
         rating: number;
         completedOrders: number;
+        reviewCount: number;
         meters: number;
         distanceText: string;
         etaMinutes: number;
         grid: string;
     }[]>;
+    favorite(req: AuthedRequest, workerId: number): Promise<{
+        workerId: number;
+        favorited: boolean;
+        fans: number;
+    }>;
+    unfavorite(req: AuthedRequest, workerId: number): Promise<{
+        workerId: number;
+        favorited: boolean;
+        fans: number;
+    }>;
+    myFavorites(req: AuthedRequest): Promise<{
+        id: number;
+        userId: number;
+        certificateCode: string;
+        realName: string;
+        idCardMasked: string;
+        identityVerified: boolean;
+        verifiedAt: Date;
+        identityPhotos: {
+            front: boolean;
+            back: boolean;
+        };
+        skills: string[];
+        rating: number;
+        reviewCount: number;
+        completedOrders: number;
+        status: import("../../common/constants").WorkerStatus;
+        latitude: number;
+        longitude: number;
+        createdAt: Date;
+    }[]>;
+    favoriteStatus(req: AuthedRequest, workerId: number): Promise<{
+        workerId: number;
+        favorited: boolean;
+        fans: number;
+    }>;
+    fansCount(workerId: number): Promise<{
+        workerId: number;
+        fans: number;
+    }>;
 }
 export {};

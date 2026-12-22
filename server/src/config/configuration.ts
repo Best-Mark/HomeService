@@ -50,6 +50,14 @@ export default () => {
     map: {
       key: process.env.TENCENT_MAP_KEY ?? '',
     },
+    ocr: {
+      secretId: process.env.TENCENT_SECRET_ID ?? '',
+      secretKey: process.env.TENCENT_SECRET_KEY ?? '',
+      region: process.env.TENCENT_OCR_REGION ?? 'ap-guangzhou',
+    },
+    identity: {
+      photoDir: process.env.IDENTITY_PHOTO_DIR ?? './data/identity-photos',
+    },
     virtualNumber: {
       provider: process.env.VIRTUAL_NUMBER_PROVIDER ?? '',
       appId: process.env.VIRTUAL_NUMBER_APP_ID ?? '',
@@ -58,7 +66,7 @@ export default () => {
     oss: {
       provider: process.env.OSS_PROVIDER ?? 'local',
       localDir: process.env.OSS_LOCAL_DIR ?? './uploads',
-      publicBaseUrl: process.env.OSS_PUBLIC_BASE_URL ?? '/static',
+      publicBaseUrl: process.env.OSS_PUBLIC_BASE_URL ?? '/uploads',
     },
     system: {
       version: process.env.APP_VERSION ?? '0.1.0',

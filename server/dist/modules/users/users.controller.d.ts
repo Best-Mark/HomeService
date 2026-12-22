@@ -1,5 +1,6 @@
 import { Request } from 'express';
-import { ApplyRoleDto, SetConfigDto, UpdateProfileDto } from './dto/user.dto';
+import { UserRole } from '../../common/constants';
+import { ApplyRoleDto, SaveServiceTypesDto, SetConfigDto, UpdateProfileDto } from './dto/user.dto';
 import { UsersService } from './users.service';
 interface AuthedRequest extends Request {
     user: {
@@ -14,7 +15,7 @@ export declare class UsersController {
         nickname: string;
         avatar: string;
         phone: string;
-        roles: import("../../common/constants").UserRole[];
+        roles: UserRole[];
         status: import("../../common/constants").UserStatus;
         inviteCode: string;
         createdAt: Date;
@@ -24,27 +25,42 @@ export declare class UsersController {
         nickname: string;
         avatar: string;
         phone: string;
-        roles: import("../../common/constants").UserRole[];
+        roles: UserRole[];
         status: import("../../common/constants").UserStatus;
         inviteCode: string;
         createdAt: Date;
     }>;
     applyRole(req: AuthedRequest, dto: ApplyRoleDto): Promise<{
-        roles: import("../../common/constants").UserRole[];
+        roles: UserRole[];
         companyName: string;
     }>;
-    meta(): {
-        userRoles: typeof import("../../common/constants").UserRole;
+    meta(): Promise<{
+        userRoles: typeof UserRole;
         userStatus: typeof import("../../common/constants").UserStatus;
         workerStatus: typeof import("../../common/constants").WorkerStatus;
         orderType: typeof import("../../common/constants").OrderType;
         orderStatus: typeof import("../../common/constants").OrderStatus;
         orderStatusLabel: Record<number, string>;
-    };
+        settlementStatus: typeof import("../../common/constants").SettlementStatus;
+        settlementStatusLabel: Record<number, string>;
+        serviceTypes: import("../../common/constants").ServiceTypeItem[];
+    }>;
     getConfig(key: string): Promise<string>;
     setConfig(dto: SetConfigDto): Promise<{
         key: string;
         value: string;
+    }>;
+    institutions(): Promise<{
+        id: number;
+        nickname: string;
+        username: string;
+        phone: string;
+        status: import("../../common/constants").UserStatus;
+    }[]>;
+    serviceTypes(): Promise<import("../../common/constants").ManagedServiceTypeItem[]>;
+    saveServiceTypes(dto: SaveServiceTypesDto): Promise<{
+        total: number;
+        enabled: number;
     }>;
 }
 export {};

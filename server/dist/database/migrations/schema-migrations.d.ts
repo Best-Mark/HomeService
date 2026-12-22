@@ -15,6 +15,7 @@ export interface Migration {
 }
 export declare function columnExists(ctx: MigrationContext, table: string, column: string): Promise<boolean>;
 export declare function indexExists(ctx: MigrationContext, table: string, indexName: string): Promise<boolean>;
+export declare function tableExists(ctx: MigrationContext, table: string): Promise<boolean>;
 export declare const addColumnIfMissing: (table: string, column: string, sql: string) => Migration["run"];
 export declare const addIndexIfMissing: (table: string, indexName: string, columns: string[], opts?: {
     unique?: boolean;

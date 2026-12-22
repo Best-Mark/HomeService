@@ -26,7 +26,7 @@
     <view class="row between worker-row" wx:for="{{nearby}}" wx:key="id">
       <view>
         <view class="worker-name">{{item.name}}</view>
-        <view class="muted">{{item.distanceText}} · 评分 {{item.rating}}</view>
+        <view class="muted">{{item.distanceText}} · 评分 {{item.rating}} · {{item.reviewCount || 0}} 条评价</view>
       </view>
       <view class="tag" wx:for="{{item.skills}}" wx:for-item="s" wx:key="*this">{{s}}</view>
     </view>

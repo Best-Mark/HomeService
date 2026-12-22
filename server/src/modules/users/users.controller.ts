@@ -1,8 +1,11 @@
-import { Body, Controller, Get, Param, Post, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
+import { UserRole } from '../../common/constants';
 import { Public } from '../../common/decorators/public.decorator';
-import { ApplyRoleDto, SetConfigDto, UpdateProfileDto } from './dto/user.dto';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { ApplyRoleDto, SaveServiceTypesDto, SetConfigDto, UpdateProfileDto } from './dto/user.dto';
 import { UsersService } from './users.service';
 
 interface AuthedRequest extends Request {
@@ -49,5 +52,29 @@ export class UsersController {
   @ApiOperation({ summary: '写入业务配置（后台）' })
   setConfig(@Body() dto: SetConfigDto) {
     return this.users.setConfig(dto.key, dto.value);
+  }
+
+  @Get('institutions')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: '后台：培训机构账号列表（批量发证用）' })
+  institutions() {
+    return this.users.institutions();
+  }
+
+  @Get('service-types')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: '后台：服务分类全量列表（含停用项）' })
+  serviceTypes() {
+    return this.users.managedServiceTypes();
+  }
+
+  @Put('service-types')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: '后台：保存服务分类（启停/排序/增删改）' })
+  saveServiceTypes(@Body() dto: SaveServiceTypesDto) {
+    return this.users.saveManagedServiceTypes(dto.items);
   }
 }

@@ -15,7 +15,9 @@ const constants_1 = require("../../../common/constants");
 let Certificate = class Certificate {
     id;
     code;
+    batchNo;
     institutionId;
+    skills;
     traineeName;
     traineePhoneHash;
     score;
@@ -37,9 +39,18 @@ __decorate([
     __metadata("design:type", String)
 ], Certificate.prototype, "code", void 0);
 __decorate([
+    (0, typeorm_1.Index)(),
+    (0, typeorm_1.Column)({ length: 32, nullable: true, comment: '批量发证批次号' }),
+    __metadata("design:type", String)
+], Certificate.prototype, "batchNo", void 0);
+__decorate([
     (0, typeorm_1.Column)({ comment: '发证培训机构（users.id，角色 institution）' }),
     __metadata("design:type", Number)
 ], Certificate.prototype, "institutionId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'simple-json', nullable: true, comment: '证书认可的培训工种（师傅技能唯一来源）' }),
+    __metadata("design:type", Array)
+], Certificate.prototype, "skills", void 0);
 __decorate([
     (0, typeorm_1.Column)({ length: 64 }),
     __metadata("design:type", String)

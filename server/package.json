@@ -12,6 +12,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main.js",
     "migrate": "node dist/scripts/migrate.js",
+    "seo": "node dist/scripts/gen-seo-index.js",
     "lint": "eslint \"src/**/*.ts\" --fix",
     "typecheck": "tsc --noEmit"
   },

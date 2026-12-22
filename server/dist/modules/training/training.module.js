@@ -9,6 +9,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.TrainingModule = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
+const users_module_1 = require("../users/users.module");
 const certificate_entity_1 = require("./entities/certificate.entity");
 const training_controller_1 = require("./training.controller");
 const training_service_1 = require("./training.service");
@@ -17,7 +18,7 @@ let TrainingModule = class TrainingModule {
 exports.TrainingModule = TrainingModule;
 exports.TrainingModule = TrainingModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([certificate_entity_1.Certificate])],
+        imports: [typeorm_1.TypeOrmModule.forFeature([certificate_entity_1.Certificate]), users_module_1.UsersModule],
         controllers: [training_controller_1.TrainingController],
         providers: [training_service_1.TrainingService],
         exports: [training_service_1.TrainingService],

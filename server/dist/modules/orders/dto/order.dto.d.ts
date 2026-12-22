@@ -7,7 +7,16 @@ export declare class CreateOrderDto {
     address?: string;
     latitude?: number;
     longitude?: number;
+    matchRadius?: number;
+    validHours?: number;
     attachments?: string[];
+    preferredWorkerId?: number;
+}
+export declare class DecideDto {
+    action: 'rematch' | 'republish';
+}
+export declare class DirectDecisionDto {
+    action: 'confirm' | 'reject';
 }
 export declare class HallQuery {
     lat: number;

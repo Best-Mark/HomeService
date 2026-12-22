@@ -1,5 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsOptional, IsString, Length } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Length,
+  ValidateNested,
+} from 'class-validator';
 import { UserRole } from '../../../common/constants';
 
 export class UpdateProfileDto {
@@ -36,4 +48,54 @@ export class SetConfigDto {
   @ApiProperty()
   @IsString()
   value: string;
+}
+
+export class ServiceTypeItemDto {
+  @ApiProperty()
+  @IsString()
+  @Length(1, 40)
+  key: string;
+
+  @ApiProperty()
+  @IsString()
+  @Length(1, 40)
+  name: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(0, 40)
+  icon?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(0, 100)
+  desc?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @Length(0, 40)
+  group?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  enabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  sort?: number;
+}
+
+export class SaveServiceTypesDto {
+  @ApiProperty({ type: [ServiceTypeItemDto] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => ServiceTypeItemDto)
+  items: ServiceTypeItemDto[];
 }

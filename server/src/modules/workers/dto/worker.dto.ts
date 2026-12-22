@@ -14,19 +14,71 @@ export class RegisterWorkerDto {
   @IsNotEmpty()
   phone: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: '兼容旧客户端；注册不要求实名，姓名在个人中心确认' })
   @IsOptional()
   @IsString()
   realName?: string;
 
-  @ApiProperty({ type: [String] })
+  @ApiPropertyOptional({ type: [String], description: '兼容旧证书；新证书技能以证书为准，可不传' })
+  @IsOptional()
   @IsArray()
-  skills: string[];
+  skills?: string[];
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: '兼容旧客户端；身份证留到个人中心上传照片后确认' })
   @IsOptional()
   @IsString()
-  idCardEncrypted?: string;
+  idCard?: string;
+}
+
+export class VerifyIdentityDto {
+  @ApiProperty({ description: '真实姓名（与身份证一致）' })
+  @IsString()
+  @IsNotEmpty()
+  realName: string;
+
+  @ApiProperty({ description: '18 位身份证号' })
+  @IsString()
+  @IsNotEmpty()
+  idCard: string;
+
+  @ApiPropertyOptional({ description: '人像面证件照 token（选传，仅用于留档）' })
+  @IsOptional()
+  @IsString()
+  frontToken?: string;
+
+  @ApiPropertyOptional({ description: '国徽面证件照 token（选传，仅用于留档）' })
+  @IsOptional()
+  @IsString()
+  backToken?: string;
+}
+
+export class IdentityPhotoQuery {
+  @ApiProperty({ enum: ['front', 'back'], description: 'front=人像面，back=国徽面' })
+  @IsIn(['front', 'back'])
+  side: 'front' | 'back';
+}
+
+export class IdentityOcrDto {
+  @ApiProperty({ description: '上传证件照返回的 token' })
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+
+  @ApiProperty({ enum: ['front', 'back'] })
+  @IsIn(['front', 'back'])
+  side: 'front' | 'back';
+}
+
+export class ClaimCertificateDto {
+  @ApiProperty({ description: '追加授权的新结业证书码' })
+  @IsString()
+  @IsNotEmpty()
+  certificateCode: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  phone: string;
 }
 
 export class UpdateWorkerDto {

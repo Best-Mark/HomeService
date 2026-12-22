@@ -1,16 +1,5 @@
 <view class="page">
-  <!-- 三态切换 -->
-  <view class="tabs card">
-    <view
-      class="tab {{activeTab === item.key ? 'active' : ''}}"
-      wx:for="{{tabs}}"
-      wx:key="key"
-      data-key="{{item.key}}"
-      bindtap="switchTab"
-    >{{item.label}}</view>
-  </view>
-
-  <!-- 信息层：订单卡片只展示状态与信息 -->
+  <!-- 客户订单：只展示自己下的单，供给侧操作在师傅端 -->
   <view class="order-card card" wx:for="{{orders}}" wx:key="id">
     <view class="row between">
       <view class="order-type">{{item.serviceType}}</view>
@@ -19,21 +8,53 @@
     <view class="muted meta">{{item.amount != null ? '¥' + item.amount : ''}} · {{item.serviceAt || '时间待定'}}</view>
     <view class="muted meta" wx:if="{{item.address}}">{{item.address}}</view>
     <view class="muted meta" wx:if="{{item.distanceText}}">{{item.distanceText}} · {{item.summary}}</view>
+    <view class="muted meta" wx:if="{{item.expiresText && (item.status === 0 || item.status === 1 || item.status === 2)}}">有效期至 {{item.expiresText}}</view>
     <view class="tags" wx:if="{{item.tags && item.tags.length}}">
       <text class="tag" wx:for="{{item.tags}}" wx:for-item="t" wx:key="*this">{{t}}</text>
     </view>
 
     <!-- 操作层：按钮集中在卡片底部，不与信息混排 -->
-    <view class="actions" wx:if="{{activeTab === 'hall'}}">
-      <view class="btn-primary small" data-id="{{item.id}}" bindtap="accept">立即抢单</view>
-    </view>
-    <view class="actions" wx:elif="{{activeTab === 'worker' && (item.status === 3 || item.status === 4)}}">
-      <view class="btn-primary small" data-id="{{item.id}}" bindtap="checkIn">上门签到</view>
-    </view>
-    <view class="actions" wx:elif="{{activeTab === 'customer' && item.status === 6}}">
+    <view class="actions" wx:if="{{item.status === 6}}">
       <view class="btn-primary small" data-id="{{item.id}}" bindtap="complete">确认验收</view>
+    </view>
+    <view class="actions" wx:elif="{{item.status === 7}}">
+      <view class="btn-primary small" data-id="{{item.id}}" bindtap="openReview">去评价</view>
+    </view>
+    <view class="actions" wx:elif="{{item.status === 10}}">
+      <view class="btn-primary small" data-type="{{item.serviceType}}" bindtap="republish">重新发布</view>
     </view>
   </view>
 
   <view class="empty" wx:if="{{!loading && !orders.length}}">暂无订单</view>
+
+  <!-- 评价弹层：操作与引导只在弹层出现，不污染信息层 -->
+  <view class="review-mask" wx:if="{{reviewOpen}}" catchtap="closeReview">
+    <view class="review-panel" catchtap="noop">
+      <view class="review-title">评价本次服务</view>
+      <view class="review-tip">你的评分会帮助其他客户选择师傅</view>
+      <view class="stars">
+        <view
+          wx:for="{{stars}}"
+          wx:key="*this"
+          class="star {{item <= reviewRating ? 'on' : ''}}"
+          data-star="{{item}}"
+          catchtap="chooseStar"
+        >★</view>
+      </view>
+      <view class="review-score">{{reviewRating ? reviewRating + ' 分' : '请选择评分'}}</view>
+      <textarea
+        class="review-input"
+        value="{{reviewComment}}"
+        maxlength="500"
+        placeholder="说说师傅的服务（选填）"
+        bindinput="onReviewInput"
+      />
+      <view class="review-actions">
+        <view class="review-cancel" catchtap="closeReview">取消</view>
+        <view class="btn-primary small {{reviewBusy || !reviewRating ? 'disabled' : ''}}" catchtap="submitReview">
+          {{reviewBusy ? '提交中…' : '提交评价'}}
+        </view>
+      </view>
+    </view>
+  </view>
 </view>

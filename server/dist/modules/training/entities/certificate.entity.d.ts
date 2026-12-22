@@ -2,7 +2,9 @@ import { CertificateStatus } from '../../../common/constants';
 export declare class Certificate {
     id: number;
     code: string;
+    batchNo: string | null;
     institutionId: number;
+    skills: string[] | null;
     traineeName: string;
     traineePhoneHash: string | null;
     score: string;

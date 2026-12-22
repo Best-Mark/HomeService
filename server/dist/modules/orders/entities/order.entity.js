@@ -18,6 +18,11 @@ let Order = class Order {
     type;
     customerId;
     workerId;
+    assignMode;
+    preferredWorkerId;
+    directState;
+    decisionDeadline;
+    directConfirmDeadline;
     teamId;
     serviceType;
     description;
@@ -30,8 +35,13 @@ let Order = class Order {
     address;
     latitude;
     longitude;
+    matchRadius;
+    acceptedAt;
     checkedInAt;
+    startedAt;
     completedAt;
+    confirmedAt;
+    expiresAt;
     createdAt;
     updatedAt;
 };
@@ -59,6 +69,27 @@ __decorate([
     (0, typeorm_1.Column)({ nullable: true, comment: '接单师傅 workers.id' }),
     __metadata("design:type", Number)
 ], Order.prototype, "workerId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'tinyint', default: 0, comment: '撮合方式：0=抢单，1=指定师傅' }),
+    __metadata("design:type", Number)
+], Order.prototype, "assignMode", void 0);
+__decorate([
+    (0, typeorm_1.Index)(),
+    (0, typeorm_1.Column)({ nullable: true, comment: '指定师傅 workers.id（下单时预填，不进抢单大厅）' }),
+    __metadata("design:type", Number)
+], Order.prototype, "preferredWorkerId", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'tinyint', default: 0, comment: '指定单状态：0=无，1=待师傅确认，2=待用户决策，3=已确认' }),
+    __metadata("design:type", Number)
+], Order.prototype, "directState", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '指定单用户决策截止时间，超时自动取消退款' }),
+    __metadata("design:type", Date)
+], Order.prototype, "decisionDeadline", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '指定师傅确认截止时间，超时转用户决策' }),
+    __metadata("design:type", Date)
+], Order.prototype, "directConfirmDeadline", void 0);
 __decorate([
     (0, typeorm_1.Column)({ nullable: true, comment: '商单团队 teams.id' }),
     __metadata("design:type", Number)
@@ -108,13 +139,33 @@ __decorate([
     __metadata("design:type", Number)
 ], Order.prototype, "longitude", void 0);
 __decorate([
+    (0, typeorm_1.Column)({ type: 'int', default: 5000, comment: '智能匹配半径（米）' }),
+    __metadata("design:type", Number)
+], Order.prototype, "matchRadius", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '师傅接单时间' }),
+    __metadata("design:type", Date)
+], Order.prototype, "acceptedAt", void 0);
+__decorate([
     (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '师傅上门签到时间' }),
     __metadata("design:type", Date)
 ], Order.prototype, "checkedInAt", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'datetime', nullable: true }),
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '师傅开始服务时间' }),
+    __metadata("design:type", Date)
+], Order.prototype, "startedAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '师傅完工时间' }),
     __metadata("design:type", Date)
 ], Order.prototype, "completedAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '客户确认或超时自动完成时间' }),
+    __metadata("design:type", Date)
+], Order.prototype, "confirmedAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '需求有效期，到期未接单自动下架' }),
+    __metadata("design:type", Date)
+], Order.prototype, "expiresAt", void 0);
 __decorate([
     (0, typeorm_1.CreateDateColumn)(),
     __metadata("design:type", Date)

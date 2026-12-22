@@ -9,6 +9,9 @@ const config_1 = require("@nestjs/config");
 const core_1 = require("@nestjs/core");
 const swagger_1 = require("@nestjs/swagger");
 const cookie_parser_1 = __importDefault(require("cookie-parser"));
+const express_1 = __importDefault(require("express"));
+const node_fs_1 = require("node:fs");
+const node_path_1 = require("node:path");
 const app_module_1 = require("./app.module");
 const all_exceptions_filter_1 = require("./common/responses/all-exceptions.filter");
 const api_response_interceptor_1 = require("./common/responses/api-response.interceptor");
@@ -19,6 +22,9 @@ async function bootstrap() {
     const origin = config.get('app.corsOrigin') ?? '*';
     app.setGlobalPrefix(prefix, { exclude: ['health'] });
     app.use((0, cookie_parser_1.default)());
+    const uploadDir = (0, node_path_1.resolve)(config.get('oss.localDir') || './uploads');
+    (0, node_fs_1.mkdirSync)(uploadDir, { recursive: true });
+    app.use('/uploads', express_1.default.static(uploadDir, { maxAge: '7d', immutable: true }));
     app.enableCors({
         origin: origin === '*' ? true : origin.split(',').map((s) => s.trim()),
         credentials: true,

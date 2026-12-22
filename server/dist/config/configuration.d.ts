@@ -43,6 +43,14 @@ declare const _default: () => {
     map: {
         key: string;
     };
+    ocr: {
+        secretId: string;
+        secretKey: string;
+        region: string;
+    };
+    identity: {
+        photoDir: string;
+    };
     virtualNumber: {
         provider: string;
         appId: string;

@@ -9,8 +9,9 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SetConfigDto = exports.ApplyRoleDto = exports.UpdateProfileDto = void 0;
+exports.SaveServiceTypesDto = exports.ServiceTypeItemDto = exports.SetConfigDto = exports.ApplyRoleDto = exports.UpdateProfileDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
+const class_transformer_1 = require("class-transformer");
 const class_validator_1 = require("class-validator");
 const constants_1 = require("../../../common/constants");
 class UpdateProfileDto {
@@ -64,4 +65,72 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], SetConfigDto.prototype, "value", void 0);
+class ServiceTypeItemDto {
+    key;
+    name;
+    icon;
+    desc;
+    group;
+    enabled;
+    sort;
+}
+exports.ServiceTypeItemDto = ServiceTypeItemDto;
+__decorate([
+    (0, swagger_1.ApiProperty)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(1, 40),
+    __metadata("design:type", String)
+], ServiceTypeItemDto.prototype, "key", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(1, 40),
+    __metadata("design:type", String)
+], ServiceTypeItemDto.prototype, "name", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(0, 40),
+    __metadata("design:type", String)
+], ServiceTypeItemDto.prototype, "icon", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(0, 100),
+    __metadata("design:type", String)
+], ServiceTypeItemDto.prototype, "desc", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.Length)(0, 40),
+    __metadata("design:type", String)
+], ServiceTypeItemDto.prototype, "group", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsBoolean)(),
+    __metadata("design:type", Boolean)
+], ServiceTypeItemDto.prototype, "enabled", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)(),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_transformer_1.Type)(() => Number),
+    (0, class_validator_1.IsNumber)(),
+    __metadata("design:type", Number)
+], ServiceTypeItemDto.prototype, "sort", void 0);
+class SaveServiceTypesDto {
+    items;
+}
+exports.SaveServiceTypesDto = SaveServiceTypesDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ type: [ServiceTypeItemDto] }),
+    (0, class_validator_1.IsArray)(),
+    (0, class_validator_1.ArrayMaxSize)(200),
+    (0, class_validator_1.ValidateNested)({ each: true }),
+    (0, class_transformer_1.Type)(() => ServiceTypeItemDto),
+    __metadata("design:type", Array)
+], SaveServiceTypesDto.prototype, "items", void 0);
 //# sourceMappingURL=user.dto.js.map

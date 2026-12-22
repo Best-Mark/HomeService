@@ -1,0 +1,1 @@
+import{l}from"./index-Za__9SYJ.js";let s=null,n=null;function a(){return s?Promise.resolve(s):n||(n=l.meta().then(e=>{const r=Array.isArray(e==null?void 0:e.serviceTypes)?e.serviceTypes:[];return s=r,r}).finally(()=>{n=null}),n)}function u(e){return e.map(r=>({value:r.key,label:r.name||r.key}))}function p(e){return e.map(r=>r.key)}export{p as a,a as l,u as s};

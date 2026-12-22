@@ -9,7 +9,7 @@ var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NearbyQuery = exports.LocationDto = exports.WorkerStatusDto = exports.UpdateWorkerDto = exports.RegisterWorkerDto = void 0;
+exports.NearbyQuery = exports.LocationDto = exports.WorkerStatusDto = exports.UpdateWorkerDto = exports.ClaimCertificateDto = exports.IdentityOcrDto = exports.IdentityPhotoQuery = exports.VerifyIdentityDto = exports.RegisterWorkerDto = void 0;
 const swagger_1 = require("@nestjs/swagger");
 const class_transformer_1 = require("class-transformer");
 const class_validator_1 = require("class-validator");
@@ -19,7 +19,7 @@ class RegisterWorkerDto {
     phone;
     realName;
     skills;
-    idCardEncrypted;
+    idCard;
 }
 exports.RegisterWorkerDto = RegisterWorkerDto;
 __decorate([
@@ -35,22 +35,96 @@ __decorate([
     __metadata("design:type", String)
 ], RegisterWorkerDto.prototype, "phone", void 0);
 __decorate([
-    (0, swagger_1.ApiPropertyOptional)(),
+    (0, swagger_1.ApiPropertyOptional)({ description: '兼容旧客户端；注册不要求实名，姓名在个人中心确认' }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], RegisterWorkerDto.prototype, "realName", void 0);
 __decorate([
-    (0, swagger_1.ApiProperty)({ type: [String] }),
+    (0, swagger_1.ApiPropertyOptional)({ type: [String], description: '兼容旧证书；新证书技能以证书为准，可不传' }),
+    (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsArray)(),
     __metadata("design:type", Array)
 ], RegisterWorkerDto.prototype, "skills", void 0);
 __decorate([
-    (0, swagger_1.ApiPropertyOptional)(),
+    (0, swagger_1.ApiPropertyOptional)({ description: '兼容旧客户端；身份证留到个人中心上传照片后确认' }),
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
-], RegisterWorkerDto.prototype, "idCardEncrypted", void 0);
+], RegisterWorkerDto.prototype, "idCard", void 0);
+class VerifyIdentityDto {
+    realName;
+    idCard;
+    frontToken;
+    backToken;
+}
+exports.VerifyIdentityDto = VerifyIdentityDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '真实姓名（与身份证一致）' }),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], VerifyIdentityDto.prototype, "realName", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '18 位身份证号' }),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], VerifyIdentityDto.prototype, "idCard", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ description: '人像面证件照 token（选传，仅用于留档）' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], VerifyIdentityDto.prototype, "frontToken", void 0);
+__decorate([
+    (0, swagger_1.ApiPropertyOptional)({ description: '国徽面证件照 token（选传，仅用于留档）' }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], VerifyIdentityDto.prototype, "backToken", void 0);
+class IdentityPhotoQuery {
+    side;
+}
+exports.IdentityPhotoQuery = IdentityPhotoQuery;
+__decorate([
+    (0, swagger_1.ApiProperty)({ enum: ['front', 'back'], description: 'front=人像面，back=国徽面' }),
+    (0, class_validator_1.IsIn)(['front', 'back']),
+    __metadata("design:type", String)
+], IdentityPhotoQuery.prototype, "side", void 0);
+class IdentityOcrDto {
+    token;
+    side;
+}
+exports.IdentityOcrDto = IdentityOcrDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '上传证件照返回的 token' }),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], IdentityOcrDto.prototype, "token", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)({ enum: ['front', 'back'] }),
+    (0, class_validator_1.IsIn)(['front', 'back']),
+    __metadata("design:type", String)
+], IdentityOcrDto.prototype, "side", void 0);
+class ClaimCertificateDto {
+    certificateCode;
+    phone;
+}
+exports.ClaimCertificateDto = ClaimCertificateDto;
+__decorate([
+    (0, swagger_1.ApiProperty)({ description: '追加授权的新结业证书码' }),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], ClaimCertificateDto.prototype, "certificateCode", void 0);
+__decorate([
+    (0, swagger_1.ApiProperty)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.IsNotEmpty)(),
+    __metadata("design:type", String)
+], ClaimCertificateDto.prototype, "phone", void 0);
 class UpdateWorkerDto {
     realName;
     skills;

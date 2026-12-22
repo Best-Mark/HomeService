@@ -12,6 +12,8 @@ const typeorm_1 = require("@nestjs/typeorm");
 const training_module_1 = require("../training/training.module");
 const user_entity_1 = require("../users/entities/user.entity");
 const worker_entity_1 = require("./entities/worker.entity");
+const worker_favorite_entity_1 = require("./entities/worker-favorite.entity");
+const identity_assist_service_1 = require("./identity-assist.service");
 const workers_controller_1 = require("./workers.controller");
 const workers_service_1 = require("./workers.service");
 let WorkersModule = class WorkersModule {
@@ -19,9 +21,9 @@ let WorkersModule = class WorkersModule {
 exports.WorkersModule = WorkersModule;
 exports.WorkersModule = WorkersModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([worker_entity_1.Worker, user_entity_1.User]), training_module_1.TrainingModule],
+        imports: [typeorm_1.TypeOrmModule.forFeature([worker_entity_1.Worker, user_entity_1.User, worker_favorite_entity_1.WorkerFavorite]), training_module_1.TrainingModule],
         controllers: [workers_controller_1.WorkersController],
-        providers: [workers_service_1.WorkersService],
+        providers: [workers_service_1.WorkersService, identity_assist_service_1.IdentityAssistService],
         exports: [workers_service_1.WorkersService],
     })
 ], WorkersModule);

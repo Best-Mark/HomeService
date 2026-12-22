@@ -15,33 +15,29 @@
       </view>
     </view>
 
-    <!-- 师傅工作台 -->
-    <view class="card" wx:if="{{isWorker}}">
-      <view class="row between">
-        <view>
-          <view class="section-title" style="margin:0">接单工作台</view>
-          <view class="muted">{{worker.status === 1 ? '接单中' : '休息中'}} · 已完成 {{worker.completedOrders}} 单</view>
-        </view>
-        <view class="switch {{worker.status === 1 ? 'on' : ''}}" bindtap="toggleWork">
-          <view class="knob"></view>
-        </view>
-      </view>
-      <view class="wallet">
-        <view class="muted">可提现收入（元）</view>
-        <view class="wallet-amount">{{wallet}}</view>
-      </view>
-    </view>
-
-    <view class="card" wx:else>
-      <view class="section-title" style="margin:0">成为认证师傅</view>
-      <view class="muted">持结业证书码上岗，接单更放心</view>
-      <view class="btn-primary small" bindtap="registerWorker">立即认证</view>
-    </view>
-
     <view class="card">
       <view class="menu-item" bindtap="goApply">企业/机构入驻 ›</view>
-      <view class="menu-item">我的评价 ›</view>
+      <view class="menu-item" bindtap="goReviews">我的评价 ›</view>
       <view class="menu-item">联系客服 ›</view>
+      <!-- 师傅入口收进「更多」，仅已认证师傅可见，普通客户不展示 -->
+      <block wx:if="{{isWorker}}">
+        <view class="menu-item" bindtap="toggleMore">更多 {{moreOpen ? '收起' : '›'}}</view>
+        <view class="more-panel" wx:if="{{moreOpen}}">
+          <view class="row between">
+            <view>
+              <view class="section-title" style="margin:0">师傅工作台</view>
+              <view class="muted">{{worker.status === 1 ? '接单中' : '休息中'}} · 已完成 {{worker.completedOrders}} 单</view>
+            </view>
+            <view class="switch {{worker.status === 1 ? 'on' : ''}}" bindtap="toggleWork">
+              <view class="knob"></view>
+            </view>
+          </view>
+          <view class="wallet">
+            <view class="muted">可提现收入（元）</view>
+            <view class="wallet-amount">{{wallet}}</view>
+          </view>
+        </view>
+      </block>
     </view>
   </block>
 </view>

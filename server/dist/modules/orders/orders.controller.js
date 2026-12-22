@@ -15,15 +15,18 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.OrdersController = void 0;
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
+const settlement_service_1 = require("../settlement/settlement.service");
 const workers_service_1 = require("../workers/workers.service");
 const order_dto_1 = require("./dto/order.dto");
 const orders_service_1 = require("./orders.service");
 let OrdersController = class OrdersController {
     orders;
     workers;
-    constructor(orders, workers) {
+    settlements;
+    constructor(orders, workers, settlements) {
         this.orders = orders;
         this.workers = workers;
+        this.settlements = settlements;
     }
     createRetail(req, dto) {
         return this.orders.createRetail(req.user.id, { ...dto, serviceAt: dto.serviceAt ? new Date(dto.serviceAt) : undefined });
@@ -40,6 +43,17 @@ let OrdersController = class OrdersController {
     }
     workerMine(req) {
         return this.workers.me(req.user.id).then((w) => this.orders.listWorker(w.id));
+    }
+    async directInbox(req) {
+        const worker = await this.workers.me(req.user.id);
+        return this.orders.directInbox(worker.id);
+    }
+    async directDecision(req, id, dto) {
+        const worker = await this.workers.me(req.user.id);
+        return this.orders.directDecision(Number(id), worker.id, dto.action);
+    }
+    decide(req, id, dto) {
+        return this.orders.decide(req.user.id, Number(id), dto.action);
     }
     recommend(id) {
         return this.orders.recommend(Number(id));
@@ -59,8 +73,10 @@ let OrdersController = class OrdersController {
         const worker = await this.workers.me(req.user.id);
         return this.orders.startService(Number(id), worker.id);
     }
-    complete(req, id) {
-        return this.orders.complete(Number(id), req.user.id);
+    async complete(req, id) {
+        const order = await this.orders.complete(Number(id), req.user.id);
+        await this.settlements.settleOrder(Number(id));
+        return order;
     }
 };
 exports.OrdersController = OrdersController;
@@ -107,6 +123,34 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", void 0)
 ], OrdersController.prototype, "workerMine", null);
+__decorate([
+    (0, common_1.Get)('direct/inbox'),
+    (0, swagger_1.ApiOperation)({ summary: '师傅端：指定给我的待确认订单' }),
+    __param(0, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], OrdersController.prototype, "directInbox", null);
+__decorate([
+    (0, common_1.Post)('direct/:id/decision'),
+    (0, swagger_1.ApiOperation)({ summary: '师傅确认/拒绝指定单' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Number, order_dto_1.DirectDecisionDto]),
+    __metadata("design:returntype", Promise)
+], OrdersController.prototype, "directDecision", null);
+__decorate([
+    (0, common_1.Post)(':id/decide'),
+    (0, swagger_1.ApiOperation)({ summary: '用户决策：继续撮合 / 重新发布（不重新填）' }),
+    __param(0, (0, common_1.Req)()),
+    __param(1, (0, common_1.Param)('id')),
+    __param(2, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Number, order_dto_1.DecideDto]),
+    __metadata("design:returntype", void 0)
+], OrdersController.prototype, "decide", null);
 __decorate([
     (0, common_1.Get)(':id/recommend'),
     (0, swagger_1.ApiOperation)({ summary: '智能匹配推荐（带推荐理由）' }),
@@ -158,12 +202,13 @@ __decorate([
     __param(1, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object, Number]),
-    __metadata("design:returntype", void 0)
+    __metadata("design:returntype", Promise)
 ], OrdersController.prototype, "complete", null);
 exports.OrdersController = OrdersController = __decorate([
     (0, swagger_1.ApiTags)('订单'),
     (0, common_1.Controller)('orders'),
     __metadata("design:paramtypes", [orders_service_1.OrdersService,
-        workers_service_1.WorkersService])
+        workers_service_1.WorkersService,
+        settlement_service_1.SettlementService])
 ], OrdersController);
 //# sourceMappingURL=orders.controller.js.map

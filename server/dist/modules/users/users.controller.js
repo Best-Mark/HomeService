@@ -15,7 +15,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.UsersController = void 0;
 const common_1 = require("@nestjs/common");
 const swagger_1 = require("@nestjs/swagger");
+const constants_1 = require("../../common/constants");
 const public_decorator_1 = require("../../common/decorators/public.decorator");
+const roles_decorator_1 = require("../../common/decorators/roles.decorator");
+const roles_guard_1 = require("../../common/guards/roles.guard");
 const user_dto_1 = require("./dto/user.dto");
 const users_service_1 = require("./users.service");
 let UsersController = class UsersController {
@@ -40,6 +43,15 @@ let UsersController = class UsersController {
     }
     setConfig(dto) {
         return this.users.setConfig(dto.key, dto.value);
+    }
+    institutions() {
+        return this.users.institutions();
+    }
+    serviceTypes() {
+        return this.users.managedServiceTypes();
+    }
+    saveServiceTypes(dto) {
+        return this.users.saveManagedServiceTypes(dto.items);
     }
 };
 exports.UsersController = UsersController;
@@ -93,6 +105,34 @@ __decorate([
     __metadata("design:paramtypes", [user_dto_1.SetConfigDto]),
     __metadata("design:returntype", void 0)
 ], UsersController.prototype, "setConfig", null);
+__decorate([
+    (0, common_1.Get)('institutions'),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)(constants_1.UserRole.ADMIN),
+    (0, swagger_1.ApiOperation)({ summary: '后台：培训机构账号列表（批量发证用）' }),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], UsersController.prototype, "institutions", null);
+__decorate([
+    (0, common_1.Get)('service-types'),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)(constants_1.UserRole.ADMIN),
+    (0, swagger_1.ApiOperation)({ summary: '后台：服务分类全量列表（含停用项）' }),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", void 0)
+], UsersController.prototype, "serviceTypes", null);
+__decorate([
+    (0, common_1.Put)('service-types'),
+    (0, common_1.UseGuards)(roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)(constants_1.UserRole.ADMIN),
+    (0, swagger_1.ApiOperation)({ summary: '后台：保存服务分类（启停/排序/增删改）' }),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [user_dto_1.SaveServiceTypesDto]),
+    __metadata("design:returntype", void 0)
+], UsersController.prototype, "saveServiceTypes", null);
 exports.UsersController = UsersController = __decorate([
     (0, swagger_1.ApiTags)('用户/配置'),
     (0, common_1.Controller)('users'),

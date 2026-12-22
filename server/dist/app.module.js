@@ -30,6 +30,10 @@ const payment_module_1 = require("./modules/payment/payment.module");
 const lbs_module_1 = require("./modules/lbs/lbs.module");
 const upload_module_1 = require("./modules/upload/upload.module");
 const system_module_1 = require("./modules/system/system.module");
+const worker_services_module_1 = require("./modules/worker-services/worker-services.module");
+const withdrawals_module_1 = require("./modules/withdrawals/withdrawals.module");
+const worker_console_module_1 = require("./modules/worker-console/worker-console.module");
+const reviews_module_1 = require("./modules/reviews/reviews.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -58,6 +62,10 @@ exports.AppModule = AppModule = __decorate([
             lbs_module_1.LbsModule,
             upload_module_1.UploadModule,
             system_module_1.SystemModule,
+            worker_services_module_1.WorkerServicesModule,
+            withdrawals_module_1.WithdrawalsModule,
+            worker_console_module_1.WorkerConsoleModule,
+            reviews_module_1.ReviewsModule,
         ],
         providers: [bootstrap_service_1.BootstrapService],
     })

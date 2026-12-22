@@ -1,24 +1,24 @@
 {
   "project": "home-service",
   "displayName": "家政服务平台",
-  "repo": "",
+  "repo": "Best-Mark/HomeService",
   "branch": "release",
   "site": "",
   "siteDir": "",
   "process": "home-service",
   "identities": {
     "server": {
-      "mode": "deploy-key",
+      "mode": "account-token",
       "hostAlias": "github-home-service",
       "keyFile": "~/.ssh/home_service_deploy",
       "legacyKeyFile": "~/.ssh/id_ed25519",
-      "remote": ""
+      "remote": "git@github.com:Best-Mark/HomeService.git"
     },
     "workstation": {
       "mode": "account-key",
-      "account": "",
+      "account": "Best-Mark",
       "keyFile": "~/.ssh/id_ed25519",
-      "remote": ""
+      "remote": "git@github.com:Best-Mark/HomeService.git"
     }
   }
 }

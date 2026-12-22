@@ -78,6 +78,21 @@ export async function indexExists(ctx: MigrationContext, table: string, indexNam
   return (rows || []).length > 0;
 }
 
+export async function tableExists(ctx: MigrationContext, table: string): Promise<boolean> {
+  if (ctx.isMysql) {
+    const rows: any[] = await ctx.dataSource.query(
+      'SELECT COUNT(*) AS cnt FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
+      [ctx.database, table],
+    );
+    return Number(rows?.[0]?.cnt ?? 0) > 0;
+  }
+  const rows: any[] = await ctx.dataSource.query(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`,
+    [table],
+  );
+  return (rows || []).length > 0;
+}
+
 /** 生成「缺列才补」的迁移函数 */
 export const addColumnIfMissing =
   (table: string, column: string, sql: string): Migration['run'] =>
@@ -142,6 +157,408 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
     grp: 'system_logs',
     descr: '系统日志按类型+时间倒序查询索引',
     run: addIndexIfMissing('system_logs', 'idx_system_logs_kind_created', ['kind', 'createdAt']),
+  },
+  {
+    id: 'worker_console.tables.v1',
+    grp: 'worker_console',
+    descr: '师傅独立端：推广服务、收款账户、提现申请三张表',
+    run: async (ctx) => {
+      const names = ['worker_services', 'withdrawal_accounts', 'withdrawals'];
+      const existing: Record<string, boolean> = {};
+      for (const name of names) existing[name] = await tableExists(ctx, name);
+      if (names.every((name) => existing[name])) return { changed: false };
+
+      if (ctx.isMysql) {
+        if (!existing.worker_services) {
+          await ctx.dataSource.query(`
+            CREATE TABLE worker_services (
+              id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              workerId INT NOT NULL,
+              title VARCHAR(60) NOT NULL,
+              serviceType VARCHAR(40) NOT NULL,
+              description TEXT NULL,
+              price DECIMAL(10,2) NOT NULL,
+              durationHours INT NOT NULL DEFAULT 1,
+              coverUrl VARCHAR(300) NULL,
+              promoCode VARCHAR(16) NOT NULL,
+              status TINYINT NOT NULL DEFAULT 1,
+              viewCount INT NOT NULL DEFAULT 0,
+              orderCount INT NOT NULL DEFAULT 0,
+              createdAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE KEY uk_worker_services_promo (promoCode),
+              KEY idx_worker_services_worker (workerId)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+          `);
+        }
+        if (!existing.withdrawal_accounts) {
+          await ctx.dataSource.query(`
+            CREATE TABLE withdrawal_accounts (
+              id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              workerId INT NOT NULL,
+              type VARCHAR(16) NOT NULL,
+              accountEncrypted TEXT NOT NULL,
+              accountName VARCHAR(64) NOT NULL,
+              bankName VARCHAR(64) NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE KEY uk_withdrawal_account_worker_type (workerId, type)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+          `);
+        }
+        if (!existing.withdrawals) {
+          await ctx.dataSource.query(`
+            CREATE TABLE withdrawals (
+              id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              withdrawalNo VARCHAR(32) NOT NULL,
+              workerId INT NOT NULL,
+              amount DECIMAL(10,2) NOT NULL,
+              fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+              status TINYINT NOT NULL DEFAULT 0,
+              target VARCHAR(16) NOT NULL,
+              accountSnapshot VARCHAR(120) NOT NULL,
+              accountName VARCHAR(64) NULL,
+              remark TEXT NULL,
+              paidAt DATETIME NULL,
+              requestedAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE KEY uk_withdrawals_no (withdrawalNo),
+              KEY idx_withdrawals_worker (workerId)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+          `);
+        }
+      } else {
+        if (!existing.worker_services) {
+          await ctx.dataSource.query(`
+            CREATE TABLE worker_services (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workerId INTEGER NOT NULL,
+              title VARCHAR(60) NOT NULL,
+              serviceType VARCHAR(40) NOT NULL,
+              description TEXT NULL,
+              price DECIMAL(10,2) NOT NULL,
+              durationHours INTEGER NOT NULL DEFAULT 1,
+              coverUrl VARCHAR(300) NULL,
+              promoCode VARCHAR(16) NOT NULL,
+              status INTEGER NOT NULL DEFAULT 1,
+              viewCount INTEGER NOT NULL DEFAULT 0,
+              orderCount INTEGER NOT NULL DEFAULT 0,
+              createdAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE (promoCode)
+            )
+          `);
+        }
+        if (!existing.withdrawal_accounts) {
+          await ctx.dataSource.query(`
+            CREATE TABLE withdrawal_accounts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workerId INTEGER NOT NULL,
+              type VARCHAR(16) NOT NULL,
+              accountEncrypted TEXT NOT NULL,
+              accountName VARCHAR(64) NOT NULL,
+              bankName VARCHAR(64) NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE (workerId, type)
+            )
+          `);
+        }
+        if (!existing.withdrawals) {
+          await ctx.dataSource.query(`
+            CREATE TABLE withdrawals (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              withdrawalNo VARCHAR(32) NOT NULL,
+              workerId INTEGER NOT NULL,
+              amount DECIMAL(10,2) NOT NULL,
+              fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+              status INTEGER NOT NULL DEFAULT 0,
+              target VARCHAR(16) NOT NULL,
+              accountSnapshot VARCHAR(120) NOT NULL,
+              accountName VARCHAR(64) NULL,
+              remark TEXT NULL,
+              paidAt DATETIME NULL,
+              requestedAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE (withdrawalNo)
+            )
+          `);
+        }
+      }
+      return { changed: true };
+    },
+  },
+  {
+    id: 'orders.column.match_radius',
+    grp: 'orders',
+    descr: '订单智能匹配半径（米），默认 5000',
+    run: addColumnIfMissing(
+      'orders',
+      'matchRadius',
+      'ALTER TABLE orders ADD COLUMN matchRadius INTEGER NOT NULL DEFAULT 5000',
+    ),
+  },
+  {
+    id: 'orders.column.service_timeline',
+    grp: 'orders',
+    descr: '订单服务记录：接单/开工时间（签到与完工已有）',
+    run: async (ctx) => {
+      const accepted = await addColumnIfMissing(
+        'orders',
+        'acceptedAt',
+        'ALTER TABLE orders ADD COLUMN acceptedAt DATETIME NULL',
+      )(ctx);
+      const started = await addColumnIfMissing(
+        'orders',
+        'startedAt',
+        'ALTER TABLE orders ADD COLUMN startedAt DATETIME NULL',
+      )(ctx);
+      return { changed: accepted.changed || started.changed };
+    },
+  },
+  {
+    id: 'orders.column.confirmed_at',
+    grp: 'orders',
+    descr: '订单客户确认/超时自动完成时间',
+    run: addColumnIfMissing(
+      'orders',
+      'confirmedAt',
+      'ALTER TABLE orders ADD COLUMN confirmedAt DATETIME NULL',
+    ),
+  },
+  {
+    id: 'reviews.table.v1',
+    grp: 'reviews',
+    descr: '客户评价：一单一评，评分回填师傅档案用于推荐',
+    run: async (ctx) => {
+      if (await tableExists(ctx, 'reviews')) return { changed: false };
+      if (ctx.isMysql) {
+        await ctx.dataSource.query(`
+          CREATE TABLE reviews (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            orderId INT NOT NULL,
+            workerId INT NOT NULL,
+            customerId INT NOT NULL,
+            rating TINYINT NOT NULL,
+            comment VARCHAR(500) NULL,
+            createdAt DATETIME NOT NULL,
+            UNIQUE KEY uk_reviews_order (orderId),
+            KEY idx_reviews_worker (workerId)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `);
+      } else {
+        await ctx.dataSource.query(`
+          CREATE TABLE reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            orderId INTEGER NOT NULL,
+            workerId INTEGER NOT NULL,
+            customerId INTEGER NOT NULL,
+            rating INTEGER NOT NULL,
+            comment VARCHAR(500) NULL,
+            createdAt DATETIME NOT NULL,
+            UNIQUE (orderId)
+          )
+        `);
+        await ctx.dataSource.query('CREATE INDEX IF NOT EXISTS idx_reviews_worker ON reviews (workerId)');
+      }
+      return { changed: true };
+    },
+  },
+  {
+    id: 'workers.column.review_count',
+    grp: 'workers',
+    descr: '师傅评价数，供 C 端展示与推荐参考',
+    run: addColumnIfMissing(
+      'workers',
+      'reviewCount',
+      'ALTER TABLE workers ADD COLUMN reviewCount INTEGER NOT NULL DEFAULT 0',
+    ),
+  },
+  {
+    id: 'orders.column.expires_at',
+    grp: 'orders',
+    descr: '需求有效期：新发布写入，存量未接单按默认72小时回填',
+    run: async (ctx) => {
+      const column = await addColumnIfMissing(
+        'orders',
+        'expiresAt',
+        'ALTER TABLE orders ADD COLUMN expiresAt DATETIME NULL',
+      )(ctx);
+      // 回填用固定默认 72h：此时运营配置可能尚未 seed，且迁移按发布时口径稳定演进。
+      const sql = ctx.isMysql
+        ? 'UPDATE orders SET expiresAt = DATE_ADD(createdAt, INTERVAL 72 HOUR) WHERE expiresAt IS NULL AND workerId IS NULL AND status IN (0,1,2)'
+        : "UPDATE orders SET expiresAt = datetime(createdAt, '+72 hours') WHERE expiresAt IS NULL AND workerId IS NULL AND status IN (0,1,2)";
+      const res: any = await ctx.dataSource.query(sql);
+      const backfilled = Number(res?.affectedRows ?? res?.changes ?? 0);
+      return { changed: column.changed || backfilled > 0 };
+    },
+  },
+  {
+    id: 'orders.index.idx_orders_status_expires',
+    grp: 'orders',
+    descr: '状态+有效期复合索引（大厅过滤与过期下架扫描）',
+    run: addIndexIfMissing('orders', 'idx_orders_status_expires', ['status', 'expiresAt']),
+  },
+  {
+    id: 'certificates.column.skills',
+    grp: 'certificates',
+    descr: '证书认可的培训工种：师傅技能以证书为准，存量证书留空兼容',
+    run: addColumnIfMissing(
+      'certificates',
+      'skills',
+      'ALTER TABLE certificates ADD COLUMN skills TEXT NULL',
+    ),
+  },
+  {
+    id: 'certificates.column.batch_no',
+    grp: 'certificates',
+    descr: '批量发证批次号，便于按批次导出与作废',
+    run: addColumnIfMissing(
+      'certificates',
+      'batchNo',
+      'ALTER TABLE certificates ADD COLUMN batchNo VARCHAR(32) NULL',
+    ),
+  },
+  {
+    id: 'certificates.index.batch_no',
+    grp: 'certificates',
+    descr: '批次号索引（批量发证检索）',
+    run: addIndexIfMissing('certificates', 'idx_certificates_batch_no', ['batchNo']),
+  },
+  {
+    id: 'workers.column.id_card_hash',
+    grp: 'workers',
+    descr: '身份证 HMAC：实名唯一性检索，一个身份证只能对应一个师傅档案',
+    run: addColumnIfMissing(
+      'workers',
+      'idCardHash',
+      'ALTER TABLE workers ADD COLUMN idCardHash VARCHAR(64) NULL',
+    ),
+  },
+  {
+    id: 'workers.index.id_card_hash_unique',
+    grp: 'workers',
+    descr: '身份证唯一索引（存量空值不冲突，MySQL/SQLite 均允许多个 NULL）',
+    run: addIndexIfMissing('workers', 'idx_workers_id_card_hash', ['idCardHash'], { unique: true }),
+  },
+  {
+    id: 'workers.column.verified_at',
+    grp: 'workers',
+    descr: '实名认证通过时间，未实名师傅可筛选补认证',
+    run: addColumnIfMissing(
+      'workers',
+      'verifiedAt',
+      'ALTER TABLE workers ADD COLUMN verifiedAt DATETIME NULL',
+    ),
+  },
+  {
+    id: 'workers.column.id_photos',
+    grp: 'workers',
+    descr: '身份证正反面私密照片 token（仅存 token，照片在私有目录，不经公开静态路径）',
+    run: async (ctx) => {
+      const a = await addColumnIfMissing(
+        'workers',
+        'idPhotoFront',
+        'ALTER TABLE workers ADD COLUMN idPhotoFront VARCHAR(128) NULL',
+      )(ctx);
+      const b = await addColumnIfMissing(
+        'workers',
+        'idPhotoBack',
+        'ALTER TABLE workers ADD COLUMN idPhotoBack VARCHAR(128) NULL',
+      )(ctx);
+      return { changed: a.changed || b.changed };
+    },
+  },
+  {
+    id: 'orders.columns.direct_assign',
+    grp: 'orders',
+    descr: '指定师傅撮合：撮合方式/指定师傅/指定状态/确认与决策截止时间',
+    run: async (ctx) => {
+      const cols = [
+        ['assignMode', 'ALTER TABLE orders ADD COLUMN assignMode TINYINT NOT NULL DEFAULT 0'],
+        ['preferredWorkerId', 'ALTER TABLE orders ADD COLUMN preferredWorkerId INT NULL'],
+        ['directState', 'ALTER TABLE orders ADD COLUMN directState TINYINT NOT NULL DEFAULT 0'],
+        ['decisionDeadline', 'ALTER TABLE orders ADD COLUMN decisionDeadline DATETIME NULL'],
+        ['directConfirmDeadline', 'ALTER TABLE orders ADD COLUMN directConfirmDeadline DATETIME NULL'],
+      ] as const;
+      let changed = false;
+      for (const [column, sql] of cols) {
+        const result = await addColumnIfMissing('orders', column, sql)(ctx);
+        changed = changed || result.changed;
+      }
+      const idx = await addIndexIfMissing('orders', 'idx_orders_preferred_worker', ['preferredWorkerId'])(ctx);
+      return { changed: changed || idx.changed };
+    },
+  },
+  {
+    id: 'payment.table.refund_records',
+    grp: 'payment',
+    descr: '退款幂等记录：每单每原因唯一键，网关未接入时留待复核线索',
+    run: async (ctx) => {
+      if (await tableExists(ctx, 'refund_records')) return { changed: false };
+      if (ctx.isMysql) {
+        await ctx.dataSource.query(`
+          CREATE TABLE refund_records (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            idempotencyKey VARCHAR(64) NOT NULL,
+            orderNo VARCHAR(64) NOT NULL,
+            amount DECIMAL(12,2) NOT NULL,
+            reason VARCHAR(64) NOT NULL,
+            status VARCHAR(32) NOT NULL DEFAULT 'PENDING_GATEWAY',
+            detail TEXT NULL,
+            createdAt DATETIME NOT NULL,
+            UNIQUE KEY uk_refund_idempotency (idempotencyKey),
+            KEY idx_refund_order (orderNo)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `);
+      } else {
+        await ctx.dataSource.query(`
+          CREATE TABLE refund_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            idempotencyKey VARCHAR(64) NOT NULL,
+            orderNo VARCHAR(64) NOT NULL,
+            amount VARCHAR(20) NOT NULL,
+            reason VARCHAR(64) NOT NULL,
+            status VARCHAR(32) NOT NULL DEFAULT 'PENDING_GATEWAY',
+            detail TEXT NULL,
+            createdAt DATETIME NOT NULL,
+            CONSTRAINT uk_refund_idempotency UNIQUE (idempotencyKey)
+          )
+        `);
+        await ctx.dataSource.query('CREATE INDEX IF NOT EXISTS idx_refund_order ON refund_records (orderNo)');
+      }
+      return { changed: true };
+    },
+  },
+  {
+    id: 'workers.table.favorites',
+    grp: 'workers',
+    descr: 'C 端关注师傅关系：一用户一师傅唯一，仅本人可见关注列表',
+    run: async (ctx) => {
+      if (await tableExists(ctx, 'worker_favorites')) return { changed: false };
+      if (ctx.isMysql) {
+        await ctx.dataSource.query(`
+          CREATE TABLE worker_favorites (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            userId INT NOT NULL,
+            workerId INT NOT NULL,
+            createdAt DATETIME NOT NULL,
+            UNIQUE KEY uk_favorite_user_worker (userId, workerId),
+            KEY idx_favorite_worker (workerId)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `);
+      } else {
+        await ctx.dataSource.query(`
+          CREATE TABLE worker_favorites (
+            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+            userId INTEGER NOT NULL,
+            workerId INTEGER NOT NULL,
+            createdAt DATETIME NOT NULL,
+            CONSTRAINT uk_favorite_user_worker UNIQUE (userId, workerId)
+          )
+        `);
+        await ctx.dataSource.query('CREATE INDEX IF NOT EXISTS idx_favorite_worker ON worker_favorites (workerId)');
+      }
+      return { changed: true };
+    },
   },
 ];
 

@@ -17,11 +17,16 @@ let Worker = class Worker {
     userId;
     certificateCode;
     realName;
+    idCardHash;
     idCardEncrypted;
+    verifiedAt;
+    idPhotoFront;
+    idPhotoBack;
     skills;
     serviceGrids;
     rating;
     completedOrders;
+    reviewCount;
     etaMinutes;
     status;
     latitude;
@@ -50,9 +55,26 @@ __decorate([
     __metadata("design:type", String)
 ], Worker.prototype, "realName", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ length: 128, nullable: true, select: false, comment: '身份证号加密存储' }),
+    (0, typeorm_1.Index)({ unique: true }),
+    (0, typeorm_1.Column)({ length: 64, nullable: true, comment: '身份证 HMAC，唯一性检索；明文不落库' }),
+    __metadata("design:type", String)
+], Worker.prototype, "idCardHash", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ length: 256, nullable: true, select: false, comment: '身份证号 AES 加密存储' }),
     __metadata("design:type", String)
 ], Worker.prototype, "idCardEncrypted", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, comment: '实名认证通过时间' }),
+    __metadata("design:type", Date)
+], Worker.prototype, "verifiedAt", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ length: 128, nullable: true, comment: '身份证人像面私密照片 token（非公开 URL）' }),
+    __metadata("design:type", String)
+], Worker.prototype, "idPhotoFront", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ length: 128, nullable: true, comment: '身份证国徽面私密照片 token（非公开 URL）' }),
+    __metadata("design:type", String)
+], Worker.prototype, "idPhotoBack", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'simple-json', nullable: true, comment: '技能标签：["日常保洁","除尘除螨"]' }),
     __metadata("design:type", Array)
@@ -69,6 +91,10 @@ __decorate([
     (0, typeorm_1.Column)({ default: 0 }),
     __metadata("design:type", Number)
 ], Worker.prototype, "completedOrders", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'int', default: 0, comment: '客户评价数' }),
+    __metadata("design:type", Number)
+], Worker.prototype, "reviewCount", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'int', default: 20, comment: 'EDA 预计到达分钟数（缓存值）' }),
     __metadata("design:type", Number)

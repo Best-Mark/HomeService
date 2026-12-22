@@ -28,10 +28,17 @@ module.exports = {
   acceptOrder: (id) => post(`/orders/${id}/accept`),
   checkIn: (id, lat, lng) => post(`/orders/${id}/check-in`, { lat, lng }),
   completeOrder: (id) => post(`/orders/${id}/complete`),
+  rateOrder: (id, rating, comment) => post(`/reviews/orders/${id}`, { rating, comment }),
+  workerReviews: (workerId, limit) =>
+    get(`/reviews/worker/${workerId}`, { limit: limit || 20 }, { silent: true }),
 
   // LBS
   geocode: (address) => get('/lbs/geocode', { address }),
   distance: (lat1, lng1, lat2, lng2) => get('/lbs/distance', { lat1, lng1, lat2, lng2 }, { silent: true }),
+
+  // 师傅公开服务（C 端可浏览）
+  publicWorkerServices: (serviceType, limit) =>
+    get('/worker-services/public', { serviceType, limit: limit || 50 }, { silent: true }),
 
   // 结算
   mySettlements: () => get('/settlements/mine'),

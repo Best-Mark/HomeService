@@ -10,6 +10,8 @@ exports.OrdersModule = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const lbs_module_1 = require("../lbs/lbs.module");
+const payment_module_1 = require("../payment/payment.module");
+const settlement_module_1 = require("../settlement/settlement.module");
 const users_module_1 = require("../users/users.module");
 const workers_module_1 = require("../workers/workers.module");
 const order_entity_1 = require("./entities/order.entity");
@@ -23,6 +25,8 @@ exports.OrdersModule = OrdersModule = __decorate([
         imports: [
             typeorm_1.TypeOrmModule.forFeature([order_entity_1.Order]),
             lbs_module_1.LbsModule,
+            payment_module_1.PaymentModule,
+            settlement_module_1.SettlementModule,
             users_module_1.UsersModule,
             workers_module_1.WorkersModule,
         ],

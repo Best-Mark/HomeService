@@ -37,6 +37,11 @@
     <picker mode="date" bindchange="onTimeChange">
       <view class="address">{{serviceAt || '选择日期'}}</view>
     </picker>
+    <view class="field-label">需求有效期</view>
+    <picker mode="selector" range="{{validHourLabels}}" value="{{validHourIndex}}" bindchange="onValidHoursChange">
+      <view class="address">{{validHourLabels[validHourIndex]}}</view>
+    </picker>
+    <view class="field-note">到期未接单将自动下架，不影响已接单服务</view>
   </view>
 
   <!-- 操作 dock -->

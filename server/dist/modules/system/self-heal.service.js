@@ -24,19 +24,25 @@ const typeorm_2 = require("typeorm");
 const schema_migrations_1 = require("../../database/migrations/schema-migrations");
 const constants_1 = require("../../common/constants");
 const order_entity_1 = require("../orders/entities/order.entity");
+const orders_service_1 = require("../orders/orders.service");
+const settlement_service_1 = require("../settlement/settlement.service");
 const users_service_1 = require("../users/users.service");
 const system_log_entity_1 = require("./entities/system-log.entity");
 let SelfHealService = SelfHealService_1 = class SelfHealService {
     dataSource;
     config;
     users;
+    orders;
+    settlements;
     logs;
     logger = new common_1.Logger(SelfHealService_1.name);
     running = false;
-    constructor(dataSource, config, users, logs) {
+    constructor(dataSource, config, users, orders, settlements, logs) {
         this.dataSource = dataSource;
         this.config = config;
         this.users = users;
+        this.orders = orders;
+        this.settlements = settlements;
         this.logs = logs;
     }
     async heal(trigger = 'auto') {
@@ -53,7 +59,10 @@ let SelfHealService = SelfHealService_1 = class SelfHealService {
             checks.push(await this.ensureAdmin());
             checks.push(await this.ensureSeedConfigs());
             checks.push(await this.ensureRuntimeSnapshot());
+            checks.push(await this.expireLeads());
+            checks.push(await this.expireDirectOrders());
             checks.push(await this.recoverStuckOrders());
+            checks.push(await this.autoConfirmAcceptance());
             checks.push(await this.resetStaleWorkers());
         }
         finally {
@@ -77,7 +86,7 @@ let SelfHealService = SelfHealService_1 = class SelfHealService {
         }
     }
     async ensureTables() {
-        const required = ['users', 'system_configs', 'certificates', 'workers', 'orders', 'companies', 'teams', 'settlements', 'system_logs'];
+        const required = ['users', 'system_configs', 'certificates', 'workers', 'orders', 'companies', 'teams', 'settlements', 'reviews', 'system_logs'];
         try {
             const dbType = this.config.get('db.type');
             let existing = [];
@@ -139,7 +148,7 @@ let SelfHealService = SelfHealService_1 = class SelfHealService {
             const path = (0, node_path_1.resolve)('./data/runtime-config.json');
             if ((0, node_fs_1.existsSync)(path))
                 return { name: 'runtime_snapshot', status: 'ok', detail: '快照已存在' };
-            const keys = ['commission_rate', 'lbs_fence_radius_m', 'lbs_default_radius_m', 'max_concurrent_orders', 'retention_days', 'insurance_enabled', 'leader_commission_rate'];
+            const keys = ['commission_rate', 'lbs_fence_radius_m', 'lbs_default_radius_m', 'max_concurrent_orders', 'retention_days', 'insurance_enabled', 'leader_commission_rate', 'order_auto_confirm_hours', 'lead_ttl_hours'];
             const snapshot = {};
             for (const key of keys)
                 snapshot[key] = await this.users.getConfig(key);
@@ -149,6 +158,53 @@ let SelfHealService = SelfHealService_1 = class SelfHealService {
         }
         catch (e) {
             return { name: 'runtime_snapshot', status: 'failed', detail: `快照回写失败：${e.message}` };
+        }
+    }
+    async expireDirectOrders() {
+        try {
+            const rows = await this.orders.expireDirectOrders();
+            const ok = rows.filter((r) => r.ok);
+            const failed = rows.filter((r) => !r.ok);
+            for (const r of failed) {
+                await this.log('warning', `指定单超时处理失败：order=${r.orderId}`, r.message || '', 'order');
+            }
+            if (!rows.length)
+                return { name: 'direct_timeouts', status: 'ok', detail: '无超时指定单' };
+            if (failed.length && !ok.length) {
+                return { name: 'direct_timeouts', status: 'failed', detail: `${failed.length} 笔处理失败` };
+            }
+            return {
+                name: 'direct_timeouts',
+                status: 'fixed',
+                detail: `${ok.length} 笔指定单超时已处理${failed.length ? `，${failed.length} 笔失败下次补` : ''}`,
+            };
+        }
+        catch (e) {
+            return { name: 'direct_timeouts', status: 'failed', detail: e.message };
+        }
+    }
+    async expireLeads() {
+        try {
+            const rows = await this.orders.expireLeads();
+            for (const row of rows) {
+                if (!row.ok) {
+                    await this.log('warning', `需求 ${row.orderNo} 过期下架失败`, row.message || '', 'recover');
+                    continue;
+                }
+                await this.log(row.wasPaid ? 'warning' : 'success', `需求 ${row.orderNo} 已过期下架`, row.wasPaid ? '已支付/托管资金需退款复核' : '', 'recover');
+            }
+            const ok = rows.filter((row) => row.ok).length;
+            const failed = rows.length - ok;
+            return {
+                name: 'expired_leads',
+                status: failed || ok ? 'fixed' : 'ok',
+                detail: ok
+                    ? `${ok} 笔过期需求已下架${failed ? `，${failed} 笔失败` : ''}`
+                    : '无过期需求',
+            };
+        }
+        catch (e) {
+            return { name: 'expired_leads', status: 'failed', detail: `需求过期下架失败：${e.message}` };
         }
     }
     async recoverStuckOrders() {
@@ -167,6 +223,50 @@ let SelfHealService = SelfHealService_1 = class SelfHealService {
         }
         catch (e) {
             return { name: 'stuck_orders', status: 'failed', detail: `卡单检测失败：${e.message}` };
+        }
+    }
+    async autoConfirmAcceptance() {
+        try {
+            const hours = Number((await this.users.getConfig('order_auto_confirm_hours', '24')) ?? 24);
+            const results = await this.orders.autoConfirmAcceptance(hours);
+            const ok = results.filter((r) => r.ok);
+            for (const r of ok) {
+                try {
+                    await this.settlements.settleOrder(r.orderId);
+                }
+                catch (e) {
+                    await this.log('warning', `超时确认订单 ${r.orderId} 结算失败`, e.message, 'order');
+                }
+            }
+            if (ok.length)
+                await this.log('success', `超时自动确认 ${ok.length} 笔订单`, ok.map((r) => r.orderId).join(','), 'order');
+            let recovered = 0;
+            const completed = await this.orders.listCompletedForSettlement();
+            for (const order of completed) {
+                try {
+                    if ((await this.settlements.byOrder(order.id)).length)
+                        continue;
+                    await this.settlements.settleOrder(order.id);
+                    recovered += 1;
+                }
+                catch (e) {
+                    await this.log('warning', `已完成订单 ${order.id} 补建结算流水失败`, e.message, 'order');
+                }
+            }
+            if (recovered)
+                await this.log('success', `补建 ${recovered} 笔已完成订单结算流水`, '', 'order');
+            const failed = results.filter((r) => !r.ok);
+            const fixed = ok.length + recovered > 0;
+            return {
+                name: 'auto_acceptance',
+                status: failed.length || fixed ? 'fixed' : 'ok',
+                detail: fixed
+                    ? `${ok.length} 笔超时确认 / ${recovered} 笔结算补漏已处理`
+                    : '无待验收超时订单，结算流水完整',
+            };
+        }
+        catch (e) {
+            return { name: 'auto_acceptance', status: 'failed', detail: `超时自动确认失败：${e.message}` };
         }
     }
     async resetStaleWorkers() {
@@ -220,10 +320,12 @@ __decorate([
 ], SelfHealService.prototype, "scheduledHeal", null);
 exports.SelfHealService = SelfHealService = SelfHealService_1 = __decorate([
     (0, common_1.Injectable)(),
-    __param(3, (0, typeorm_1.InjectRepository)(system_log_entity_1.SystemLog)),
+    __param(5, (0, typeorm_1.InjectRepository)(system_log_entity_1.SystemLog)),
     __metadata("design:paramtypes", [typeorm_2.DataSource,
         config_1.ConfigService,
         users_service_1.UsersService,
+        orders_service_1.OrdersService,
+        settlement_service_1.SettlementService,
         typeorm_2.Repository])
 ], SelfHealService);
 //# sourceMappingURL=self-heal.service.js.map

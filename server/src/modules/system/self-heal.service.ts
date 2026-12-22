@@ -8,6 +8,8 @@ import { DataSource, Repository } from 'typeorm';
 import { runSchemaMigrations } from '../../database/migrations/schema-migrations';
 import { OrderStatus, WorkerStatus } from '../../common/constants';
 import { Order } from '../orders/entities/order.entity';
+import { OrdersService } from '../orders/orders.service';
+import { SettlementService } from '../settlement/settlement.service';
 import { UsersService } from '../users/users.service';
 import { SystemLog } from './entities/system-log.entity';
 
@@ -33,6 +35,8 @@ export class SelfHealService {
     private readonly dataSource: DataSource,
     private readonly config: ConfigService,
     private readonly users: UsersService,
+    private readonly orders: OrdersService,
+    private readonly settlements: SettlementService,
     @InjectRepository(SystemLog) private readonly logs: Repository<SystemLog>,
   ) {}
 
@@ -52,7 +56,10 @@ export class SelfHealService {
       checks.push(await this.ensureAdmin());
       checks.push(await this.ensureSeedConfigs());
       checks.push(await this.ensureRuntimeSnapshot());
+      checks.push(await this.expireLeads());
+      checks.push(await this.expireDirectOrders());
       checks.push(await this.recoverStuckOrders());
+      checks.push(await this.autoConfirmAcceptance());
       checks.push(await this.resetStaleWorkers());
     } finally {
       this.running = false;
@@ -80,7 +87,7 @@ export class SelfHealService {
 
   /** 2. 表结构自检：缺表时记录（开发期 synchronize 会建，生产期提示跑 migration）。 */
   private async ensureTables(): Promise<HealResult['checks'][number]> {
-    const required = ['users', 'system_configs', 'certificates', 'workers', 'orders', 'companies', 'teams', 'settlements', 'system_logs'];
+    const required = ['users', 'system_configs', 'certificates', 'workers', 'orders', 'companies', 'teams', 'settlements', 'reviews', 'system_logs'];
     try {
       const dbType = this.config.get<string>('db.type');
       let existing: string[] = [];
@@ -155,7 +162,7 @@ export class SelfHealService {
     try {
       const path = resolve('./data/runtime-config.json');
       if (existsSync(path)) return { name: 'runtime_snapshot', status: 'ok', detail: '快照已存在' };
-      const keys = ['commission_rate', 'lbs_fence_radius_m', 'lbs_default_radius_m', 'max_concurrent_orders', 'retention_days', 'insurance_enabled', 'leader_commission_rate'];
+      const keys = ['commission_rate', 'lbs_fence_radius_m', 'lbs_default_radius_m', 'max_concurrent_orders', 'retention_days', 'insurance_enabled', 'leader_commission_rate', 'order_auto_confirm_hours', 'lead_ttl_hours'];
       const snapshot: Record<string, string | null> = {};
       for (const key of keys) snapshot[key] = await this.users.getConfig(key);
       mkdirSync(dirname(path), { recursive: true });
@@ -166,7 +173,60 @@ export class SelfHealService {
     }
   }
 
-  /** 7. 卡单自补：支付成功但长期停在匹配中的散单，标记异常供运营处理（不自动改价/派单）。 */
+  /** 7.5 指定单超时：确认超时转用户决策、决策超时自动取消并登记退款。 */
+  private async expireDirectOrders(): Promise<HealResult['checks'][number]> {
+    try {
+      const rows = await this.orders.expireDirectOrders();
+      const ok = rows.filter((r) => r.ok);
+      const failed = rows.filter((r) => !r.ok);
+      for (const r of failed) {
+        await this.log('warning', `指定单超时处理失败：order=${r.orderId}`, r.message || '', 'order');
+      }
+      if (!rows.length) return { name: 'direct_timeouts', status: 'ok', detail: '无超时指定单' };
+      if (failed.length && !ok.length) {
+        return { name: 'direct_timeouts', status: 'failed', detail: `${failed.length} 笔处理失败` };
+      }
+      return {
+        name: 'direct_timeouts',
+        status: 'fixed',
+        detail: `${ok.length} 笔指定单超时已处理${failed.length ? `，${failed.length} 笔失败下次补` : ''}`,
+      };
+    } catch (e) {
+      return { name: 'direct_timeouts', status: 'failed', detail: (e as Error).message };
+    }
+  }
+
+  /** 7. 需求到期下架：未接单且过期的发布需求置 EXPIRED，已支付/托管的只记退款复核线索。 */
+  private async expireLeads(): Promise<HealResult['checks'][number]> {
+    try {
+      const rows = await this.orders.expireLeads();
+      for (const row of rows) {
+        if (!row.ok) {
+          await this.log('warning', `需求 ${row.orderNo} 过期下架失败`, row.message || '', 'recover');
+          continue;
+        }
+        await this.log(
+          row.wasPaid ? 'warning' : 'success',
+          `需求 ${row.orderNo} 已过期下架`,
+          row.wasPaid ? '已支付/托管资金需退款复核' : '',
+          'recover',
+        );
+      }
+      const ok = rows.filter((row) => row.ok).length;
+      const failed = rows.length - ok;
+      return {
+        name: 'expired_leads',
+        status: failed || ok ? 'fixed' : 'ok',
+        detail: ok
+          ? `${ok} 笔过期需求已下架${failed ? `，${failed} 笔失败` : ''}`
+          : '无过期需求',
+      };
+    } catch (e) {
+      return { name: 'expired_leads', status: 'failed', detail: `需求过期下架失败：${(e as Error).message}` };
+    }
+  }
+
+  /** 8. 卡单自补：支付成功但长期停在匹配中的散单，标记异常供运营处理（不自动改价/派单）。 */
   private async recoverStuckOrders(): Promise<HealResult['checks'][number]> {
     try {
       const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000); // 24h
@@ -184,7 +244,50 @@ export class SelfHealService {
     }
   }
 
-  /** 8. 僵尸师傅状态：接单中但位置超 7 天未更新，置为休息中，避免虚假派单。 */
+  /** 8. 待验收超时自动确认：客户未点确认时按配置小时数自动完成并结算，逐单留痕。 */
+  private async autoConfirmAcceptance(): Promise<HealResult['checks'][number]> {
+    try {
+      const hours = Number((await this.users.getConfig('order_auto_confirm_hours', '24')) ?? 24);
+      const results = await this.orders.autoConfirmAcceptance(hours);
+      const ok = results.filter((r) => r.ok);
+      for (const r of ok) {
+        try {
+          await this.settlements.settleOrder(r.orderId);
+        } catch (e) {
+          await this.log('warning', `超时确认订单 ${r.orderId} 结算失败`, (e as Error).message, 'order');
+        }
+      }
+      if (ok.length) await this.log('success', `超时自动确认 ${ok.length} 笔订单`, ok.map((r) => r.orderId).join(','), 'order');
+
+      // 客户确认与分账不是同一事务；这里补扫已完成但缺流水的订单，避免确认时分账失败后无人重试。
+      let recovered = 0;
+      const completed = await this.orders.listCompletedForSettlement();
+      for (const order of completed) {
+        try {
+          if ((await this.settlements.byOrder(order.id)).length) continue;
+          await this.settlements.settleOrder(order.id);
+          recovered += 1;
+        } catch (e) {
+          await this.log('warning', `已完成订单 ${order.id} 补建结算流水失败`, (e as Error).message, 'order');
+        }
+      }
+      if (recovered) await this.log('success', `补建 ${recovered} 笔已完成订单结算流水`, '', 'order');
+
+      const failed = results.filter((r) => !r.ok);
+      const fixed = ok.length + recovered > 0;
+      return {
+        name: 'auto_acceptance',
+        status: failed.length || fixed ? 'fixed' : 'ok',
+        detail: fixed
+          ? `${ok.length} 笔超时确认 / ${recovered} 笔结算补漏已处理`
+          : '无待验收超时订单，结算流水完整',
+      };
+    } catch (e) {
+      return { name: 'auto_acceptance', status: 'failed', detail: `超时自动确认失败：${(e as Error).message}` };
+    }
+  }
+
+  /** 9. 僵尸师傅状态：接单中但位置超 7 天未更新，置为休息中，避免虚假派单。 */
   private async resetStaleWorkers(): Promise<HealResult['checks'][number]> {
     try {
       const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);

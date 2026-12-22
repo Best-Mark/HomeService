@@ -5,6 +5,11 @@ export declare class Order {
     type: OrderType;
     customerId: number;
     workerId: number | null;
+    assignMode: number;
+    preferredWorkerId: number | null;
+    directState: number;
+    decisionDeadline: Date | null;
+    directConfirmDeadline: Date | null;
     teamId: number | null;
     serviceType: string;
     description: string | null;
@@ -17,8 +22,13 @@ export declare class Order {
     address: string | null;
     latitude: number | null;
     longitude: number | null;
+    matchRadius: number;
+    acceptedAt: Date | null;
     checkedInAt: Date | null;
+    startedAt: Date | null;
     completedAt: Date | null;
+    confirmedAt: Date | null;
+    expiresAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
 }

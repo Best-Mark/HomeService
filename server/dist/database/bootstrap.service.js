@@ -13,6 +13,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.BootstrapService = void 0;
 const common_1 = require("@nestjs/common");
 const self_heal_service_1 = require("../modules/system/self-heal.service");
+const gen_seo_index_1 = require("../scripts/gen-seo-index");
 let BootstrapService = BootstrapService_1 = class BootstrapService {
     heal;
     logger = new common_1.Logger(BootstrapService_1.name);
@@ -30,6 +31,12 @@ let BootstrapService = BootstrapService_1 = class BootstrapService {
             else {
                 this.logger.log(`启动自愈完成：${fixed} 项修复，${result.checks.length} 项检查通过`);
             }
+            setImmediate(() => {
+                (0, gen_seo_index_1.bakeSeoIndex)()
+                    .then((r) => { if (r.ok)
+                    this.logger.log(`SEO 已烘焙：${r.title}`); })
+                    .catch((e) => this.logger.warn(`SEO 烘焙失败：${e.message}`));
+            });
         }
         catch (e) {
             this.logger.error(`启动自愈异常：${e.message}`, e.stack);
