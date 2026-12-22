@@ -51,6 +51,10 @@
         <span class="addr-arrow">›</span>
       </button>
 
+      <div class="field-label" style="margin-top:18px">匹配距离</div>
+      <BottomSelect v-model="form.matchRadius" :options="radiusOptions" label="匹配距离" placeholder="选择匹配距离" />
+      <div class="field-note">只在该范围内为您匹配持证师傅</div>
+
       <div class="field-label" style="margin-top:18px">上门日期（可选）</div>
       <input v-model="form.serviceAt" class="input" type="date" />
     </div>
@@ -66,12 +70,20 @@
 import { reactive, ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api';
+import BottomSelect from '@/components/BottomSelect.vue';
 import { getLocation } from '@/utils/geo';
 import { showToast } from '@/utils/toast';
 
 const route = useRoute();
 const router = useRouter();
 const templates = ['日常保洁', '深度保洁', '开荒保洁', '家电清洗', '月嫂育儿', '老人陪护'];
+const radiusOptions = [
+  { value: 1000, label: '1 公里内' },
+  { value: 3000, label: '3 公里内' },
+  { value: 5000, label: '5 公里内' },
+  { value: 10000, label: '10 公里内' },
+  { value: 20000, label: '20 公里内' },
+];
 const form = reactive({
   serviceType: '',
   description: '',
@@ -79,6 +91,7 @@ const form = reactive({
   address: '',
   lat: 0,
   lng: 0,
+  matchRadius: 5000,
   serviceAt: '',
 });
 const busy = ref(false);
@@ -120,6 +133,7 @@ async function submit() {
       address: form.address,
       latitude: form.lat,
       longitude: form.lng,
+      matchRadius: form.matchRadius,
       serviceAt: form.serviceAt ? new Date(form.serviceAt).toISOString() : undefined,
     });
     toast('发布成功，正在为您智能匹配', 'success');
@@ -155,4 +169,5 @@ async function submit() {
 .address-btn { width: 100%; display: flex; align-items: center; text-align: left; padding: 13px 14px; border: 1px dashed var(--brand); border-radius: var(--r-md); background: var(--brand-wash); color: var(--text); font-size: 14px; }
 .address-btn .pin { color: var(--brand); font-size: 18px; margin-right: 8px; }
 .address-btn .addr-arrow { margin-left: auto; color: var(--brand); font-size: 20px; }
+.field-note { margin-top: 6px; font-size: 12px; color: var(--muted); }
 </style>

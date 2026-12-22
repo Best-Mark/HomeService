@@ -11,6 +11,16 @@
       <button :class="{ active: tab === 'hall' }" @click="tab = 'hall'; loadHall()">抢单大厅</button>
     </div>
 
+    <div v-if="tab === 'hall'" class="radius-row rise">
+      <span class="radius-label">距离范围</span>
+      <button
+        v-for="r in radiusOptions"
+        :key="r.value"
+        :class="{ active: hallRadius === r.value }"
+        @click="hallRadius = r.value; loadHall()"
+      >{{ r.label }}</button>
+    </div>
+
     <div class="card rise rise-1">
       <div class="row between">
         <div class="section-title" style="margin:0">{{ tab === 'mine' ? '接单进度' : '附近需求' }}</div>
@@ -59,6 +69,14 @@ import { api } from '@/api';
 import { showConfirm, showToast } from '@/utils/toast';
 
 const tab = ref<'mine' | 'hall'>('mine');
+const hallRadius = ref(5000);
+const radiusOptions = [
+  { value: 1000, label: '1km' },
+  { value: 3000, label: '3km' },
+  { value: 5000, label: '5km' },
+  { value: 10000, label: '10km' },
+  { value: 20000, label: '20km' },
+];
 const mine = ref<any[]>([]);
 const hall = ref<any[]>([]);
 const loading = ref(false);
@@ -95,7 +113,7 @@ async function loadHall() {
         lng: Number(view?.worker?.longitude || 0),
       };
     }
-    hall.value = await api.hall(location.value.lat, location.value.lng, 8000);
+    hall.value = await api.hall(location.value.lat, location.value.lng, hallRadius.value);
   } catch (e) {
     showToast((e as Error).message || '抢单大厅加载失败', 'error');
   } finally { loading.value = false; }
@@ -134,6 +152,10 @@ onMounted(loadMine);
 .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
 .tabs button { flex: 1; border: 1px solid var(--border); background: #fff; border-radius: var(--r-pill); padding: 9px; color: var(--muted); font-weight: 600; }
 .tabs button.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.radius-row { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; overflow-x: auto; }
+.radius-label { flex: 0 0 auto; font-size: 12px; color: var(--muted); }
+.radius-row button { flex: 0 0 auto; border: 1px solid var(--border); background: #fff; color: var(--text-soft); border-radius: var(--r-pill); padding: 5px 10px; font-size: 12px; }
+.radius-row button.active { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-dark); font-weight: 700; }
 .link { border: 0; background: transparent; color: var(--brand); font-size: 13px; }
 .order-card { padding: 14px 0; border-top: 1px solid var(--border); }
 .order-card:first-of-type { border-top: 0; }

@@ -65,6 +65,9 @@ export class Order {
   @Column({ type: 'double', nullable: true })
   longitude: number | null;
 
+  @Column({ type: 'int', default: 5000, comment: '智能匹配半径（米）' })
+  matchRadius: number;
+
   @Column({ type: 'datetime', nullable: true, comment: '师傅上门签到时间' })
   checkedInAt: Date | null;
 

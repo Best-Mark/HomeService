@@ -19,6 +19,7 @@ export interface CreateRetailInput {
   address?: string;
   latitude?: number;
   longitude?: number;
+  matchRadius?: number;
   attachments?: string[];
 }
 
@@ -47,6 +48,7 @@ export class OrdersService {
       address: dto.address ?? null,
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
+      matchRadius: dto.matchRadius ?? 5000,
       attachments: dto.attachments ?? null,
     });
     await this.orders.save(order);
@@ -69,6 +71,7 @@ export class OrdersService {
       address: dto.address ?? null,
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
+      matchRadius: dto.matchRadius ?? 5000,
       attachments: dto.attachments ?? null,
     });
     await this.orders.save(order);
@@ -122,7 +125,7 @@ export class OrdersService {
     }
 
     const configured = await this.users.getConfig('lbs_default_radius_m', '5000');
-    const radius = Number(configured ?? 5000);
+    const radius = Number(order.matchRadius ?? configured ?? 5000);
     const nearby = await this.workers.findNearby(
       order.latitude,
       order.longitude,
@@ -278,6 +281,7 @@ export class OrdersService {
       paymentStatus: o.paymentStatus,
       serviceAt: o.serviceAt,
       address: o.address,
+      matchRadius: o.matchRadius,
       workerId: o.workerId,
       grid: o.latitude && o.longitude ? geoHash(o.latitude, o.longitude) : null,
       createdAt: o.createdAt,

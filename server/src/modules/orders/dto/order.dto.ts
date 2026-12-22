@@ -11,6 +11,8 @@ export class CreateOrderDto {
   @ApiPropertyOptional() @IsOptional() @IsString() address?: string;
   @ApiPropertyOptional() @Type(() => Number) @IsOptional() @IsNumber() latitude?: number;
   @ApiPropertyOptional() @Type(() => Number) @IsOptional() @IsNumber() longitude?: number;
+  @ApiPropertyOptional({ description: '智能匹配半径（米）' })
+  @Type(() => Number) @IsOptional() @IsInt() @Min(500) matchRadius?: number;
   @ApiPropertyOptional() @IsOptional() @IsArray() attachments?: string[];
 }
 

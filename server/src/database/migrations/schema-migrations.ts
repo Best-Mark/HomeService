@@ -286,6 +286,16 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
       return { changed: true };
     },
   },
+  {
+    id: 'orders.column.match_radius',
+    grp: 'orders',
+    descr: '订单智能匹配半径（米），默认 5000',
+    run: addColumnIfMissing(
+      'orders',
+      'matchRadius',
+      'ALTER TABLE orders ADD COLUMN matchRadius INTEGER NOT NULL DEFAULT 5000',
+    ),
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────
