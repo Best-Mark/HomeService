@@ -11,11 +11,13 @@ import MobileShell from '@/layout/MobileShell.vue';
 import DesktopShell from '@/layout/DesktopShell.vue';
 import PublicShell from '@/layout/PublicShell.vue';
 import ToastHost from '@/components/ToastHost.vue';
+import WorkerShell from '@/layout/WorkerShell.vue';
 
 const route = useRoute();
 
-/** 登录等公开页不套 tabbar；主应用按设备切换 H5/PC 壳，页面组件完全共用。 */
+/** 师傅端是独立壳；公开页不套 tabbar；主应用按设备切换 H5/PC 壳。 */
 const shellComponent = computed(() => {
+  if (route.meta.worker) return WorkerShell;
   if (route.meta.public) return PublicShell;
   return isPC.value ? DesktopShell : MobileShell;
 });

@@ -1,9 +1,23 @@
-import { join } from 'node:path';
 import { DataSource, DataSourceOptions } from 'typeorm';
+import { Company } from '../modules/companies/entities/company.entity';
+import { Order } from '../modules/orders/entities/order.entity';
+import { Settlement } from '../modules/settlement/entities/settlement.entity';
+import { SystemLog } from '../modules/system/entities/system-log.entity';
+import { Team } from '../modules/teams/entities/team.entity';
+import { Certificate } from '../modules/training/entities/certificate.entity';
+import { SystemConfig } from '../modules/users/entities/system-config.entity';
+import { User } from '../modules/users/entities/user.entity';
+import { WithdrawalAccount } from '../modules/withdrawals/entities/withdrawal-account.entity';
+import { Withdrawal } from '../modules/withdrawals/entities/withdrawal.entity';
+import { WorkerService } from '../modules/worker-services/entities/worker-service.entity';
+import { Worker } from '../modules/workers/entities/worker.entity';
 
 /**
  * DataSource 配置唯一入口：
  * database.module（应用启动）与 scripts/migrate（CLI）共用，避免两处配置漂移。
+ *
+ * 实体显式登记，不依赖 glob：Windows 盘符路径 + TypeORM 版本差异常导致 glob 命中 0 个文件，
+ * 表现为「表建不出来 / No metadata for X was found」。新增实体时在这里补一行即可。
  */
 export interface DbSettings {
   type: string;
@@ -17,8 +31,22 @@ export interface DbSettings {
   logging: boolean;
 }
 
+const entities = [
+  Company,
+  Order,
+  Settlement,
+  SystemLog,
+  Team,
+  Certificate,
+  SystemConfig,
+  User,
+  WithdrawalAccount,
+  Withdrawal,
+  WorkerService,
+  Worker,
+];
+
 export function buildDataSourceOptions(db: DbSettings): DataSourceOptions {
-  const entities = [join(__dirname, '..', 'modules', '**', 'entities', '*.entity{.ts,.js}')];
   const common = {
     entities,
     synchronize: db.synchronize,

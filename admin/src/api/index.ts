@@ -66,6 +66,12 @@ export const api = {
   teamDetail: (id: number) => http.get(`/teams/${id}`),
   lockTeam: (id: number) => http.post(`/teams/${id}/lock`),
   releaseRetention: (batch: string) => http.post('/settlements/release-retention', { batch }),
+  withdrawals: (status?: number) => http.get('/admin/withdrawals', { status }),
+  withdrawalDetail: (id: number) => http.get(`/admin/withdrawals/${id}`),
+  approveWithdrawal: (id: number, remark: string) =>
+    http.post(`/admin/withdrawals/${id}/approve`, { remark }),
+  rejectWithdrawal: (id: number, remark: string) =>
+    http.post(`/admin/withdrawals/${id}/reject`, { remark }),
 
   // 网站管理：LOGO / 标题 / 关键词 / 简介（存库 + 立即重烘 SEO）
   getSite: () => http.get('/system/site'),

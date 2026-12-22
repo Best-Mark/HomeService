@@ -78,6 +78,21 @@ export async function indexExists(ctx: MigrationContext, table: string, indexNam
   return (rows || []).length > 0;
 }
 
+export async function tableExists(ctx: MigrationContext, table: string): Promise<boolean> {
+  if (ctx.isMysql) {
+    const rows: any[] = await ctx.dataSource.query(
+      'SELECT COUNT(*) AS cnt FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
+      [ctx.database, table],
+    );
+    return Number(rows?.[0]?.cnt ?? 0) > 0;
+  }
+  const rows: any[] = await ctx.dataSource.query(
+    `SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?`,
+    [table],
+  );
+  return (rows || []).length > 0;
+}
+
 /** 生成「缺列才补」的迁移函数 */
 export const addColumnIfMissing =
   (table: string, column: string, sql: string): Migration['run'] =>
@@ -142,6 +157,134 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
     grp: 'system_logs',
     descr: '系统日志按类型+时间倒序查询索引',
     run: addIndexIfMissing('system_logs', 'idx_system_logs_kind_created', ['kind', 'createdAt']),
+  },
+  {
+    id: 'worker_console.tables.v1',
+    grp: 'worker_console',
+    descr: '师傅独立端：推广服务、收款账户、提现申请三张表',
+    run: async (ctx) => {
+      const names = ['worker_services', 'withdrawal_accounts', 'withdrawals'];
+      const existing: Record<string, boolean> = {};
+      for (const name of names) existing[name] = await tableExists(ctx, name);
+      if (names.every((name) => existing[name])) return { changed: false };
+
+      if (ctx.isMysql) {
+        if (!existing.worker_services) {
+          await ctx.dataSource.query(`
+            CREATE TABLE worker_services (
+              id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              workerId INT NOT NULL,
+              title VARCHAR(60) NOT NULL,
+              serviceType VARCHAR(40) NOT NULL,
+              description TEXT NULL,
+              price DECIMAL(10,2) NOT NULL,
+              durationHours INT NOT NULL DEFAULT 1,
+              coverUrl VARCHAR(300) NULL,
+              promoCode VARCHAR(16) NOT NULL,
+              status TINYINT NOT NULL DEFAULT 1,
+              viewCount INT NOT NULL DEFAULT 0,
+              orderCount INT NOT NULL DEFAULT 0,
+              createdAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE KEY uk_worker_services_promo (promoCode),
+              KEY idx_worker_services_worker (workerId)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+          `);
+        }
+        if (!existing.withdrawal_accounts) {
+          await ctx.dataSource.query(`
+            CREATE TABLE withdrawal_accounts (
+              id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              workerId INT NOT NULL,
+              type VARCHAR(16) NOT NULL,
+              accountEncrypted TEXT NOT NULL,
+              accountName VARCHAR(64) NOT NULL,
+              bankName VARCHAR(64) NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE KEY uk_withdrawal_account_worker_type (workerId, type)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+          `);
+        }
+        if (!existing.withdrawals) {
+          await ctx.dataSource.query(`
+            CREATE TABLE withdrawals (
+              id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              withdrawalNo VARCHAR(32) NOT NULL,
+              workerId INT NOT NULL,
+              amount DECIMAL(10,2) NOT NULL,
+              fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+              status TINYINT NOT NULL DEFAULT 0,
+              target VARCHAR(16) NOT NULL,
+              accountSnapshot VARCHAR(120) NOT NULL,
+              accountName VARCHAR(64) NULL,
+              remark TEXT NULL,
+              paidAt DATETIME NULL,
+              requestedAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE KEY uk_withdrawals_no (withdrawalNo),
+              KEY idx_withdrawals_worker (workerId)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+          `);
+        }
+      } else {
+        if (!existing.worker_services) {
+          await ctx.dataSource.query(`
+            CREATE TABLE worker_services (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workerId INTEGER NOT NULL,
+              title VARCHAR(60) NOT NULL,
+              serviceType VARCHAR(40) NOT NULL,
+              description TEXT NULL,
+              price DECIMAL(10,2) NOT NULL,
+              durationHours INTEGER NOT NULL DEFAULT 1,
+              coverUrl VARCHAR(300) NULL,
+              promoCode VARCHAR(16) NOT NULL,
+              status INTEGER NOT NULL DEFAULT 1,
+              viewCount INTEGER NOT NULL DEFAULT 0,
+              orderCount INTEGER NOT NULL DEFAULT 0,
+              createdAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE (promoCode)
+            )
+          `);
+        }
+        if (!existing.withdrawal_accounts) {
+          await ctx.dataSource.query(`
+            CREATE TABLE withdrawal_accounts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              workerId INTEGER NOT NULL,
+              type VARCHAR(16) NOT NULL,
+              accountEncrypted TEXT NOT NULL,
+              accountName VARCHAR(64) NOT NULL,
+              bankName VARCHAR(64) NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE (workerId, type)
+            )
+          `);
+        }
+        if (!existing.withdrawals) {
+          await ctx.dataSource.query(`
+            CREATE TABLE withdrawals (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              withdrawalNo VARCHAR(32) NOT NULL,
+              workerId INTEGER NOT NULL,
+              amount DECIMAL(10,2) NOT NULL,
+              fee DECIMAL(10,2) NOT NULL DEFAULT 0,
+              status INTEGER NOT NULL DEFAULT 0,
+              target VARCHAR(16) NOT NULL,
+              accountSnapshot VARCHAR(120) NOT NULL,
+              accountName VARCHAR(64) NULL,
+              remark TEXT NULL,
+              paidAt DATETIME NULL,
+              requestedAt DATETIME NOT NULL,
+              updatedAt DATETIME NOT NULL,
+              UNIQUE (withdrawalNo)
+            )
+          `);
+        }
+      }
+      return { changed: true };
+    },
   },
 ];
 

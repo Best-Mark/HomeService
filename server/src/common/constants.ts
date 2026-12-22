@@ -60,6 +60,25 @@ export enum SettlementStatus {
   FAILED = 3,
 }
 
+/** 师傅推广服务：上架即可被分享，下架只停新入口，已有链接保留提示。 */
+export enum WorkerServiceStatus {
+  OFFLINE = 0,
+  ONLINE = 1,
+}
+
+/** 提现状态：受理 ≠ 到账，已打款需人工确认或网关回调后落定。 */
+export enum WithdrawalStatus {
+  PENDING = 0,
+  PAID = 1,
+  REJECTED = 2,
+}
+
+export enum WithdrawalTarget {
+  WECHAT = 'wechat',
+  ALIPAY = 'alipay',
+  BANK = 'bank',
+}
+
 export const ORDER_STATUS_LABEL: Record<number, string> = {
   0: '待支付',
   1: '已支付·待派单',

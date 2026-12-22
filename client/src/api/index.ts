@@ -41,6 +41,7 @@ const http = {
     instance.get(url, { params: data, ...config })) as Unwrapped,
   post: ((url, data, config) => instance.post(url, data, config)) as Unwrapped,
   put: ((url, data, config) => instance.put(url, data, config)) as Unwrapped,
+  del: ((url, data, config) => instance.delete(url, { params: data, ...config })) as Unwrapped,
 };
 
 export function setToken(token: string) {
@@ -90,6 +91,33 @@ export const api = {
 
   // 结算
   mySettlements: () => http.get('/settlements/mine'),
+
+  // 师傅独立端
+  workerOverview: () => http.get('/worker-console/overview'),
+  workerConsoleOrders: () => http.get('/worker-console/orders'),
+  workerOrderDetail: (id: number) => http.get(`/worker-console/orders/${id}`),
+  workerGrab: (id: number) => http.post(`/worker-console/orders/${id}/accept`),
+  workerCheckInOrder: (id: number, lat: number, lng: number) =>
+    http.post(`/worker-console/orders/${id}/check-in`, { lat, lng }),
+  workerStartOrder: (id: number) => http.post(`/worker-console/orders/${id}/start`),
+  workerFinishOrder: (id: number) => http.post(`/worker-console/orders/${id}/finish`),
+  updateWorkerProfile: (data: any) => http.put('/workers/me', data),
+
+  workerServices: () => http.get('/worker-services/mine'),
+  createWorkerService: (data: any) => http.post('/worker-services', data),
+  updateWorkerService: (id: number, data: any) => http.put(`/worker-services/${id}`, data),
+  setWorkerServiceStatus: (id: number, status: number) =>
+    http.put(`/worker-services/${id}/status`, { status }),
+  removeWorkerService: (id: number) => http.del(`/worker-services/${id}`),
+  publicWorkerService: (code: string) =>
+    http.get(`/worker-services/public/${code}`, undefined, { headers: { 'X-Silent-Auth': '1' } }),
+
+  wallet: () => http.get('/withdrawals/wallet'),
+  withdrawAccount: () => http.get('/withdrawals/account'),
+  bindWithdrawAccount: (data: any) => http.put('/withdrawals/account', data),
+  withdrawApply: (data: any) => http.post('/withdrawals/apply', data),
+  withdrawList: () => http.get('/withdrawals/mine'),
+  withdrawCancel: (id: number) => http.post(`/withdrawals/${id}/cancel`),
 };
 
 export default http;

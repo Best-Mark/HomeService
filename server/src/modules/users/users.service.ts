@@ -116,6 +116,8 @@ export class UsersService {
       { key: 'insurance_enabled', value: 'true', description: '商单强制投保开关' },
       { key: 'leader_commission_rate', value: '8', description: '领班管理提成比例 %' },
       { key: 'site_info', value: JSON.stringify(DEFAULT_SITE_INFO), description: '网站管理：LOGO/标题/关键词/简介（SEO）' },
+      { key: 'withdraw_min_amount', value: '10', description: '师傅单笔最低提现金额（元）' },
+      { key: 'withdraw_daily_limit', value: '3', description: '师傅每日提现次数上限' },
     ];
     for (const seed of seeds) {
       const exists = await this.configs.findOne({ where: { key: seed.key } });

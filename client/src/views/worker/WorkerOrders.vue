@@ -1,0 +1,147 @@
+<template>
+  <div class="page">
+    <div class="page-head rise">
+      <div class="eyebrow">MY ORDERS</div>
+      <h1 class="page-title">订单处理</h1>
+      <p class="page-sub">抢单、签到、完工，每一步都清清楚楚</p>
+    </div>
+
+    <div class="tabs rise">
+      <button :class="{ active: tab === 'mine' }" @click="tab = 'mine'">我的订单</button>
+      <button :class="{ active: tab === 'hall' }" @click="tab = 'hall'; loadHall()">抢单大厅</button>
+    </div>
+
+    <div class="card rise rise-1">
+      <div class="row between">
+        <div class="section-title" style="margin:0">{{ tab === 'mine' ? '接单进度' : '附近需求' }}</div>
+        <button class="link" :disabled="loading" @click="tab === 'mine' ? loadMine() : loadHall()">
+          {{ loading ? '刷新中…' : '刷新' }}
+        </button>
+      </div>
+
+      <div v-if="loading" class="empty">正在加载订单…</div>
+      <div v-else-if="!list.length" class="empty">
+        {{ tab === 'mine' ? '还没有接到订单，去抢单大厅看看' : '附近暂时没有可抢订单' }}
+      </div>
+
+      <div v-for="order in list" :key="order.id" class="order-card">
+        <div class="row between">
+          <div>
+            <strong>{{ order.serviceType || '家政服务' }}</strong>
+            <div class="muted">订单号 {{ order.orderNo }}</div>
+          </div>
+          <span class="tag">{{ label(order.status) }}</span>
+        </div>
+        <div class="order-desc">{{ order.description || '客户已填写服务需求' }}</div>
+        <div class="row between meta">
+          <span>¥{{ order.amount }}</span>
+          <span>{{ order.distanceText || maskAddress(order.address) }}</span>
+          <span v-if="order.etaMinutes">约 {{ order.etaMinutes }} 分钟</span>
+        </div>
+        <div class="actions">
+          <button v-if="tab === 'hall'" class="act primary" :disabled="busyId === order.id" @click="act(order, 'accept')">
+            立即抢单
+          </button>
+          <template v-else>
+            <button v-if="order.status === 3" class="act primary" :disabled="busyId === order.id" @click="act(order, 'check-in')">上门签到</button>
+            <button v-if="order.status === 4" class="act primary" :disabled="busyId === order.id" @click="act(order, 'start')">开始服务</button>
+            <button v-if="[4, 5, 6].includes(order.status)" class="act warm" :disabled="busyId === order.id" @click="act(order, 'finish')">完成服务</button>
+          </template>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { api } from '@/api';
+import { showConfirm, showToast } from '@/utils/toast';
+
+const tab = ref<'mine' | 'hall'>('mine');
+const mine = ref<any[]>([]);
+const hall = ref<any[]>([]);
+const loading = ref(false);
+const busyId = ref<number | null>(null);
+const location = ref({ lat: 0, lng: 0 });
+
+const list = computed(() => (tab.value === 'mine' ? mine.value : hall.value));
+
+const LABELS: Record<number, string> = {
+  0: '待支付', 1: '待派单', 2: '匹配中', 3: '待签到', 4: '已签到',
+  5: '服务中', 6: '待验收', 7: '已完成', 8: '已评价', 9: '已取消',
+};
+function label(status: number) { return LABELS[status] || '处理中'; }
+function maskAddress(address: unknown) {
+  const text = String(address || '');
+  if (!text || text.length <= 8) return '服务地点已隐藏';
+  return `${text.slice(0, 6)}…${text.slice(-4)}`;
+}
+
+async function loadMine() {
+  loading.value = true;
+  try { mine.value = await api.workerConsoleOrders(); }
+  catch (e) { showToast((e as Error).message || '订单加载失败', 'error'); }
+  finally { loading.value = false; }
+}
+
+async function loadHall() {
+  loading.value = true;
+  try {
+    if (!location.value.lat && !location.value.lng) {
+      const view = await api.workerOverview();
+      location.value = {
+        lat: Number(view?.worker?.latitude || 0),
+        lng: Number(view?.worker?.longitude || 0),
+      };
+    }
+    hall.value = await api.hall(location.value.lat, location.value.lng, 8000);
+  } catch (e) {
+    showToast((e as Error).message || '抢单大厅加载失败', 'error');
+  } finally { loading.value = false; }
+}
+
+async function act(order: any, action: 'accept' | 'check-in' | 'start' | 'finish') {
+  if (busyId.value !== null) return;
+  if (action === 'check-in' && (!location.value.lat || !location.value.lng)) {
+    showToast('请先在师傅资料中上报当前位置', 'error');
+    return;
+  }
+  if (action === 'finish') {
+    const ok = await showConfirm('确认服务已完成？完成后将自动结算收入。', '完成服务', '确认完工');
+    if (!ok) return;
+  }
+  busyId.value = order.id;
+  try {
+    if (action === 'accept') await api.workerGrab(order.id);
+    if (action === 'check-in') await api.workerCheckInOrder(order.id, location.value.lat, location.value.lng);
+    if (action === 'start') await api.workerStartOrder(order.id);
+    if (action === 'finish') await api.workerFinishOrder(order.id);
+    showToast('操作成功', 'success');
+    await loadMine();
+    await loadHall();
+  } catch (e) {
+    showToast((e as Error).message || '操作失败，请重试', 'error');
+  } finally {
+    busyId.value = null;
+  }
+}
+
+onMounted(loadMine);
+</script>
+
+<style scoped>
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.tabs button { flex: 1; border: 1px solid var(--border); background: #fff; border-radius: var(--r-pill); padding: 9px; color: var(--muted); font-weight: 600; }
+.tabs button.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.link { border: 0; background: transparent; color: var(--brand); font-size: 13px; }
+.order-card { padding: 14px 0; border-top: 1px solid var(--border); }
+.order-card:first-of-type { border-top: 0; }
+.order-desc { font-size: 13px; color: var(--text-soft); margin: 8px 0; }
+.meta { font-size: 12px; color: var(--muted); }
+.actions { margin-top: 10px; display: flex; gap: 8px; }
+.act { flex: 1; border-radius: var(--r-md); padding: 9px; font-weight: 600; border: 1px solid var(--border-strong); background: #fff; color: var(--text); }
+.act.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.act.warm { background: var(--accent-soft); border-color: #f1d9c6; color: #b96a3d; }
+.act:disabled { opacity: 0.6; }
+</style>

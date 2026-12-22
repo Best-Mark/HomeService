@@ -224,6 +224,20 @@ export class OrdersService {
     return this.serialize(order);
   }
 
+  /** 师傅端点「完成服务」：直接进入已完成并触发结算，用户后续评价不影响收入。 */
+  async finishByWorker(orderId: number, workerId: number) {
+    const order = await this.orders.findOne({ where: { id: orderId } });
+    if (!order || order.workerId !== workerId) throw new BizException('订单不存在', BizCode.FORBIDDEN);
+    if (![OrderStatus.CHECKED_IN, OrderStatus.IN_SERVICE, OrderStatus.PENDING_ACCEPTANCE].includes(order.status)) {
+      throw new BizException('当前状态不能完成服务', BizCode.ORDER_STATE);
+    }
+    order.status = OrderStatus.COMPLETED;
+    order.completedAt = new Date();
+    order.paymentStatus = PaymentStatus.SETTLED;
+    await this.orders.save(order);
+    return this.serialize(order);
+  }
+
   /** 用户验收：验收通过后触发资金结算（结算模块消费此状态）。 */
   async complete(orderId: number, customerId: number) {
     const order = await this.orders.findOne({ where: { id: orderId } });

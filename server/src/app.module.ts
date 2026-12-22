@@ -18,6 +18,9 @@ import { PaymentModule } from './modules/payment/payment.module';
 import { LbsModule } from './modules/lbs/lbs.module';
 import { UploadModule } from './modules/upload/upload.module';
 import { SystemModule } from './modules/system/system.module';
+import { WorkerServicesModule } from './modules/worker-services/worker-services.module';
+import { WithdrawalsModule } from './modules/withdrawals/withdrawals.module';
+import { WorkerConsoleModule } from './modules/worker-console/worker-console.module';
 
 @Module({
   imports: [
@@ -43,6 +46,9 @@ import { SystemModule } from './modules/system/system.module';
     LbsModule,
     UploadModule,
     SystemModule,
+    WorkerServicesModule,
+    WithdrawalsModule,
+    WorkerConsoleModule,
   ],
   providers: [BootstrapService],
 })
