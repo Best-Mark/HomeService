@@ -52,6 +52,10 @@
 .switch.on .knob {
   transform: translateX(44rpx);
 }
+.more-panel {
+  padding: 24rpx 0 8rpx;
+  border-top: 1rpx solid #f0f1f3;
+}
 .wallet {
   margin-top: 24rpx;
   padding-top: 20rpx;
@@ -62,12 +66,6 @@
   font-weight: 700;
   color: var(--brand);
   margin-top: 8rpx;
-}
-.btn-primary.small {
-  height: 68rpx;
-  line-height: 68rpx;
-  font-size: 28rpx;
-  margin-top: 20rpx;
 }
 .menu-item {
   padding: 24rpx 0;

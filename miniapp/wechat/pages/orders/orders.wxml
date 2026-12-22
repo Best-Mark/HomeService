@@ -1,16 +1,5 @@
 <view class="page">
-  <!-- 三态切换 -->
-  <view class="tabs card">
-    <view
-      class="tab {{activeTab === item.key ? 'active' : ''}}"
-      wx:for="{{tabs}}"
-      wx:key="key"
-      data-key="{{item.key}}"
-      bindtap="switchTab"
-    >{{item.label}}</view>
-  </view>
-
-  <!-- 信息层：订单卡片只展示状态与信息 -->
+  <!-- 客户订单：只展示自己下的单，供给侧操作在师傅端 -->
   <view class="order-card card" wx:for="{{orders}}" wx:key="id">
     <view class="row between">
       <view class="order-type">{{item.serviceType}}</view>
@@ -25,19 +14,13 @@
     </view>
 
     <!-- 操作层：按钮集中在卡片底部，不与信息混排 -->
-    <view class="actions" wx:if="{{activeTab === 'hall'}}">
-      <view class="btn-primary small" data-id="{{item.id}}" bindtap="accept">立即抢单</view>
-    </view>
-    <view class="actions" wx:elif="{{activeTab === 'worker' && (item.status === 3 || item.status === 4)}}">
-      <view class="btn-primary small" data-id="{{item.id}}" bindtap="checkIn">上门签到</view>
-    </view>
-    <view class="actions" wx:elif="{{activeTab === 'customer' && item.status === 6}}">
+    <view class="actions" wx:if="{{item.status === 6}}">
       <view class="btn-primary small" data-id="{{item.id}}" bindtap="complete">确认验收</view>
     </view>
-    <view class="actions" wx:elif="{{activeTab === 'customer' && item.status === 7}}">
+    <view class="actions" wx:elif="{{item.status === 7}}">
       <view class="btn-primary small" data-id="{{item.id}}" bindtap="openReview">去评价</view>
     </view>
-    <view class="actions" wx:elif="{{activeTab === 'customer' && item.status === 10}}">
+    <view class="actions" wx:elif="{{item.status === 10}}">
       <view class="btn-primary small" data-type="{{item.serviceType}}" bindtap="republish">重新发布</view>
     </view>
   </view>

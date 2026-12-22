@@ -9,7 +9,8 @@ Page({
     profile: null,
     worker: null,
     isWorker: false,
-    wallet: 0,
+    wallet: '0.00',
+    moreOpen: false,
   },
 
   async onShow() {
@@ -30,6 +31,8 @@ Page({
           const wallet = (settlements || []).reduce((s, x) => s + Number(x.amount), 0);
           this.setData({ wallet: wallet.toFixed(2) });
         }
+      } else {
+        this.setData({ worker: null, isWorker: false });
       }
     } catch (e) {
       // 资料加载失败显示错误态，不静默留空
@@ -46,6 +49,10 @@ Page({
     }
   },
 
+  toggleMore() {
+    this.setData({ moreOpen: !this.data.moreOpen });
+  },
+
   /** 接单开关：成对防重入（disabled + busy 守卫），超时可恢复 */
   toggleWork: throttle(async function () {
     if (!this.data.worker) return;
@@ -54,7 +61,7 @@ Page({
       await api.setWorkerStatus(next);
       const worker = await api.workerMe();
       this.setData({ worker });
-      // 接单中时上报一次位置，保证抢单大厅距离可用
+      // 接单中时上报一次位置，便于服务匹配距离可用
       if (next === 1) {
         try {
           const loc = await getLocation();
@@ -68,24 +75,11 @@ Page({
     }
   }, 800),
 
-  registerWorker() {
-    wx.showModal({
-      title: '师傅认证',
-      content: '需要结业证书码与手机号完成持证认证，请联系培训机构获取证书码。',
-      confirmText: '去认证',
-      success: (r) => {
-        if (r.confirm) {
-          wx.showToast({ title: '请在电脑端或培训机构入口完成认证', icon: 'none' });
-        }
-      },
-    });
-  },
-
   goApply() {
     wx.showToast({ title: '企业/机构入驻入口即将开放', icon: 'none' });
   },
 
   goReviews() {
-    wx.navigateTo({ url: '/pages/orders/orders?tab=customer' });
+    wx.navigateTo({ url: '/pages/orders/orders' });
   },
 });
