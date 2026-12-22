@@ -21,6 +21,7 @@ import { SystemModule } from './modules/system/system.module';
 import { WorkerServicesModule } from './modules/worker-services/worker-services.module';
 import { WithdrawalsModule } from './modules/withdrawals/withdrawals.module';
 import { WorkerConsoleModule } from './modules/worker-console/worker-console.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 
 @Module({
   imports: [
@@ -49,6 +50,7 @@ import { WorkerConsoleModule } from './modules/worker-console/worker-console.mod
     WorkerServicesModule,
     WithdrawalsModule,
     WorkerConsoleModule,
+    ReviewsModule,
   ],
   providers: [BootstrapService],
 })

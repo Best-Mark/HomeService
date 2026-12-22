@@ -23,7 +23,7 @@
       <view class="brand price">¥{{item.price}}</view>
     </view>
     <view class="muted meta">{{item.serviceType}} · 预计 {{item.durationHours}} 小时</view>
-    <view class="muted meta">⭐ {{item.worker.rating}} · {{item.worker.name}} · 完成 {{item.worker.completedOrders}} 单</view>
+    <view class="muted meta">⭐ {{item.worker.rating}} · {{item.worker.reviewCount || 0}} 条评价 · {{item.worker.name}} · 完成 {{item.worker.completedOrders}} 单</view>
   </view>
   <view class="empty" wx:if="{{!services.length}}">这个分类还没有师傅发布服务，可直接发布需求智能匹配</view>
 
@@ -31,7 +31,7 @@
   <view class="worker-card card" wx:for="{{workers}}" wx:key="id">
     <view class="row between">
       <view class="worker-name">{{item.name}}</view>
-      <view class="brand rating">⭐ {{item.rating}}</view>
+      <view class="brand rating">⭐ {{item.rating}} · {{item.reviewCount || 0}} 评</view>
     </view>
     <view class="muted meta">{{item.distanceText}} · 预计 {{item.etaMinutes}} 分钟到达 · 完成 {{item.completedOrders}} 单</view>
     <view class="tags">

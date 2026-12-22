@@ -83,6 +83,10 @@ export const api = {
   checkIn: (id: number, lat: number, lng: number) => http.post(`/orders/${id}/check-in`, { lat, lng }),
   startService: (id: number) => http.post(`/orders/${id}/start`),
   completeOrder: (id: number) => http.post(`/orders/${id}/complete`),
+  rateOrder: (id: number, rating: number, comment?: string) =>
+    http.post(`/reviews/orders/${id}`, { rating, comment }),
+  workerReviews: (workerId: number, limit = 20) =>
+    http.get(`/reviews/worker/${workerId}`, { limit }, { headers: { 'X-Silent-Auth': '1' } }),
 
   // LBS
   geocode: (address: string) => http.get('/lbs/geocode', { address }),

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MoreThanOrEqual, Repository } from 'typeorm';
 import {
+  OrderStatus,
   SettlementStatus,
   WithdrawalStatus,
   WithdrawalTarget,
@@ -10,6 +11,7 @@ import {
 import { BizException, BizCode } from '../../common/responses/biz.exception';
 import { bizNo } from '../../common/utils/id';
 import { decryptSecret, encryptSecret, maskAccount } from '../../common/utils/secret';
+import { Order } from '../orders/entities/order.entity';
 import { Settlement } from '../settlement/entities/settlement.entity';
 import { UsersService } from '../users/users.service';
 import { WorkersService } from '../workers/workers.service';
@@ -23,6 +25,7 @@ export class WithdrawalsService {
     @InjectRepository(Withdrawal) private readonly withdrawals: Repository<Withdrawal>,
     @InjectRepository(WithdrawalAccount) private readonly accounts: Repository<WithdrawalAccount>,
     @InjectRepository(Settlement) private readonly settlements: Repository<Settlement>,
+    @InjectRepository(Order) private readonly orders: Repository<Order>,
     private readonly workers: WorkersService,
     private readonly users: UsersService,
     private readonly config: ConfigService,
@@ -39,12 +42,21 @@ export class WithdrawalsService {
           [SettlementStatus.CALCULATED, SettlementStatus.PAID].includes(row.status) && !row.retentionBatch,
       )
       .reduce((sum, row) => sum + Number(row.amount), 0);
-    const unsettled = rows
+    const unsettledSettlements = rows
       .filter(
         (row) =>
           ![SettlementStatus.CALCULATED, SettlementStatus.PAID].includes(row.status) || Boolean(row.retentionBatch),
       )
       .reduce((sum, row) => sum + Number(row.amount), 0);
+    // 师傅完工后尚未验收的订单没有结算流水，但收入已可预期：计入待结算展示，不计入可提现。
+    const settledOrderIds = new Set(rows.map((row) => row.orderId));
+    const pendingOrders = await this.orders.find({
+      where: { workerId: worker.id, status: OrderStatus.PENDING_ACCEPTANCE },
+    });
+    const pendingAcceptance = pendingOrders
+      .filter((order) => !settledOrderIds.has(order.id))
+      .reduce((sum, order) => sum + Number(order.amount), 0);
+    const unsettled = unsettledSettlements + pendingAcceptance;
 
     const history = await this.withdrawals.find({ where: { workerId: worker.id } });
     const paid = history
@@ -63,6 +75,7 @@ export class WithdrawalsService {
     return {
       earned: earned.toFixed(2),
       unsettled: unsettled.toFixed(2),
+      pendingAcceptance: pendingAcceptance.toFixed(2),
       withdrawn: paid.toFixed(2),
       available: Math.max(0, earned - paid).toFixed(2),
       pending: pending.toFixed(2),

@@ -90,6 +90,21 @@ export class WorkersService {
     return { grid, reportedAt: worker.locationUpdatedAt };
   }
 
+  /** 订单确认完成时累加完单量（幂等由订单状态机保证，不会重复调用）。 */
+  async markCompleted(workerId: number) {
+    await this.workers.increment({ id: workerId }, 'completedOrders', 1);
+  }
+
+  /** 评价写入后回填师傅评分与评价数，推荐排序直接消费该结果。 */
+  async setReviewStats(workerId: number, rating: number, reviewCount: number) {
+    const worker = await this.workers.findOne({ where: { id: workerId } });
+    if (!worker) throw new BizException('师傅不存在', BizCode.NOT_FOUND);
+    worker.rating = rating.toFixed(2);
+    worker.reviewCount = reviewCount;
+    await this.workers.save(worker);
+    return this.serialize(worker);
+  }
+
   /** 附近可接单师傅（开发期用内存过滤；生产切 Redis GEO / MySQL 空间索引）。 */
   async findNearby(lat: number, lng: number, radiusMeters = 5000, skill?: string) {
     const workers = await this.workers.find({ where: { status: WorkerStatus.ONLINE } });
@@ -106,6 +121,7 @@ export class WorkersService {
           skills: w.skills ?? [],
           rating: Number(w.rating),
           completedOrders: w.completedOrders,
+          reviewCount: w.reviewCount ?? 0,
           meters,
           distanceText: formatDistance(meters),
           etaMinutes: estimateEtaMinutes(meters),
@@ -113,7 +129,12 @@ export class WorkersService {
         };
       })
       .filter((w) => w.meters <= radiusMeters)
-      .sort((a, b) => a.meters - b.meters);
+      .sort((a, b) => {
+        // 推荐排序：评分优先，同分时距离近的靠前；评分来自真实评价而非默认值。
+        const scoreA = a.rating * 10 - a.meters / 1000;
+        const scoreB = b.rating * 10 - b.meters / 1000;
+        return scoreB - scoreA;
+      });
   }
 
   async findById(id: number) {
@@ -131,6 +152,7 @@ export class WorkersService {
       realName: w.realName,
       skills: w.skills ?? [],
       rating: Number(w.rating),
+      reviewCount: w.reviewCount ?? 0,
       completedOrders: w.completedOrders,
       status: w.status,
       latitude: w.latitude,

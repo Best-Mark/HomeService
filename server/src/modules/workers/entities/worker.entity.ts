@@ -40,6 +40,9 @@ export class Worker {
   @Column({ default: 0 })
   completedOrders: number;
 
+  @Column({ type: 'int', default: 0, comment: '客户评价数' })
+  reviewCount: number;
+
   @Column({ type: 'int', default: 20, comment: 'EDA 预计到达分钟数（缓存值）' })
   etaMinutes: number;
 

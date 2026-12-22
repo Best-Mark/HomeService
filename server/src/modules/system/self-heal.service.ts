@@ -8,6 +8,8 @@ import { DataSource, Repository } from 'typeorm';
 import { runSchemaMigrations } from '../../database/migrations/schema-migrations';
 import { OrderStatus, WorkerStatus } from '../../common/constants';
 import { Order } from '../orders/entities/order.entity';
+import { OrdersService } from '../orders/orders.service';
+import { SettlementService } from '../settlement/settlement.service';
 import { UsersService } from '../users/users.service';
 import { SystemLog } from './entities/system-log.entity';
 
@@ -33,6 +35,8 @@ export class SelfHealService {
     private readonly dataSource: DataSource,
     private readonly config: ConfigService,
     private readonly users: UsersService,
+    private readonly orders: OrdersService,
+    private readonly settlements: SettlementService,
     @InjectRepository(SystemLog) private readonly logs: Repository<SystemLog>,
   ) {}
 
@@ -53,6 +57,7 @@ export class SelfHealService {
       checks.push(await this.ensureSeedConfigs());
       checks.push(await this.ensureRuntimeSnapshot());
       checks.push(await this.recoverStuckOrders());
+      checks.push(await this.autoConfirmAcceptance());
       checks.push(await this.resetStaleWorkers());
     } finally {
       this.running = false;
@@ -80,7 +85,7 @@ export class SelfHealService {
 
   /** 2. 表结构自检：缺表时记录（开发期 synchronize 会建，生产期提示跑 migration）。 */
   private async ensureTables(): Promise<HealResult['checks'][number]> {
-    const required = ['users', 'system_configs', 'certificates', 'workers', 'orders', 'companies', 'teams', 'settlements', 'system_logs'];
+    const required = ['users', 'system_configs', 'certificates', 'workers', 'orders', 'companies', 'teams', 'settlements', 'reviews', 'system_logs'];
     try {
       const dbType = this.config.get<string>('db.type');
       let existing: string[] = [];
@@ -155,7 +160,7 @@ export class SelfHealService {
     try {
       const path = resolve('./data/runtime-config.json');
       if (existsSync(path)) return { name: 'runtime_snapshot', status: 'ok', detail: '快照已存在' };
-      const keys = ['commission_rate', 'lbs_fence_radius_m', 'lbs_default_radius_m', 'max_concurrent_orders', 'retention_days', 'insurance_enabled', 'leader_commission_rate'];
+      const keys = ['commission_rate', 'lbs_fence_radius_m', 'lbs_default_radius_m', 'max_concurrent_orders', 'retention_days', 'insurance_enabled', 'leader_commission_rate', 'order_auto_confirm_hours'];
       const snapshot: Record<string, string | null> = {};
       for (const key of keys) snapshot[key] = await this.users.getConfig(key);
       mkdirSync(dirname(path), { recursive: true });
@@ -184,7 +189,50 @@ export class SelfHealService {
     }
   }
 
-  /** 8. 僵尸师傅状态：接单中但位置超 7 天未更新，置为休息中，避免虚假派单。 */
+  /** 8. 待验收超时自动确认：客户未点确认时按配置小时数自动完成并结算，逐单留痕。 */
+  private async autoConfirmAcceptance(): Promise<HealResult['checks'][number]> {
+    try {
+      const hours = Number((await this.users.getConfig('order_auto_confirm_hours', '24')) ?? 24);
+      const results = await this.orders.autoConfirmAcceptance(hours);
+      const ok = results.filter((r) => r.ok);
+      for (const r of ok) {
+        try {
+          await this.settlements.settleOrder(r.orderId);
+        } catch (e) {
+          await this.log('warning', `超时确认订单 ${r.orderId} 结算失败`, (e as Error).message, 'order');
+        }
+      }
+      if (ok.length) await this.log('success', `超时自动确认 ${ok.length} 笔订单`, ok.map((r) => r.orderId).join(','), 'order');
+
+      // 客户确认与分账不是同一事务；这里补扫已完成但缺流水的订单，避免确认时分账失败后无人重试。
+      let recovered = 0;
+      const completed = await this.orders.listCompletedForSettlement();
+      for (const order of completed) {
+        try {
+          if ((await this.settlements.byOrder(order.id)).length) continue;
+          await this.settlements.settleOrder(order.id);
+          recovered += 1;
+        } catch (e) {
+          await this.log('warning', `已完成订单 ${order.id} 补建结算流水失败`, (e as Error).message, 'order');
+        }
+      }
+      if (recovered) await this.log('success', `补建 ${recovered} 笔已完成订单结算流水`, '', 'order');
+
+      const failed = results.filter((r) => !r.ok);
+      const fixed = ok.length + recovered > 0;
+      return {
+        name: 'auto_acceptance',
+        status: failed.length || fixed ? 'fixed' : 'ok',
+        detail: fixed
+          ? `${ok.length} 笔超时确认 / ${recovered} 笔结算补漏已处理`
+          : '无待验收超时订单，结算流水完整',
+      };
+    } catch (e) {
+      return { name: 'auto_acceptance', status: 'failed', detail: `超时自动确认失败：${(e as Error).message}` };
+    }
+  }
+
+  /** 9. 僵尸师傅状态：接单中但位置超 7 天未更新，置为休息中，避免虚假派单。 */
   private async resetStaleWorkers(): Promise<HealResult['checks'][number]> {
     try {
       const cutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);

@@ -84,4 +84,8 @@ Page({
   goApply() {
     wx.showToast({ title: '企业/机构入驻入口即将开放', icon: 'none' });
   },
+
+  goReviews() {
+    wx.navigateTo({ url: '/pages/orders/orders?tab=customer' });
+  },
 });

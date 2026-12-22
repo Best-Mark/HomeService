@@ -28,6 +28,9 @@ module.exports = {
   acceptOrder: (id) => post(`/orders/${id}/accept`),
   checkIn: (id, lat, lng) => post(`/orders/${id}/check-in`, { lat, lng }),
   completeOrder: (id) => post(`/orders/${id}/complete`),
+  rateOrder: (id, rating, comment) => post(`/reviews/orders/${id}`, { rating, comment }),
+  workerReviews: (workerId, limit) =>
+    get(`/reviews/worker/${workerId}`, { limit: limit || 20 }, { silent: true }),
 
   // LBS
   geocode: (address) => get('/lbs/geocode', { address }),

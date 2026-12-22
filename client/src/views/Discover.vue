@@ -49,7 +49,7 @@
           <span class="pill">¥{{ s.price }}</span>
         </div>
         <div class="service-meta">{{ s.serviceType }} · 预计 {{ s.durationHours }} 小时</div>
-        <div class="muted">⭐ {{ s.worker?.rating || '5.0' }} · {{ s.worker?.name }} · 完成 {{ s.worker?.completedOrders || 0 }} 单</div>
+        <div class="muted">⭐ {{ s.worker?.rating || '5.0' }} · {{ s.worker?.reviewCount || 0 }} 条评价 · {{ s.worker?.name }} · 完成 {{ s.worker?.completedOrders || 0 }} 单</div>
         <div class="worker-action">查看服务并预约 <span>›</span></div>
       </button>
     </div>
@@ -77,7 +77,7 @@
             <span class="worker-name">{{ w.name }}</span>
             <span class="verified">✓ 认证</span>
           </div>
-          <span class="pill">⭐ {{ w.rating || '5.0' }} 分</span>
+          <span class="pill">⭐ {{ w.rating || '5.0' }} 分 · {{ w.reviewCount || 0 }} 评</span>
         </div>
         <div class="worker-meta">{{ w.distanceText }} · 预计 {{ w.etaMinutes }} 分钟到达 · 完成 {{ w.completedOrders }} 单</div>
         <div class="worker-tags">

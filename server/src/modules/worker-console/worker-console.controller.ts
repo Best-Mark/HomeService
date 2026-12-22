@@ -105,12 +105,11 @@ export class WorkerConsoleController {
   }
 
   @Post('orders/:id/finish')
-  @ApiOperation({ summary: '完成服务并触发结算' })
+  @ApiOperation({ summary: '完成服务并进入待验收，客户确认或超时后结算' })
   async finish(@Req() req: AuthedRequest, @Param('id') id: number) {
     const worker = await this.workers.me(req.user.id);
     const order = await this.orders.finishByWorker(Number(id), worker.id);
-    const settlement = await this.settlements.settleOrder(order.id);
-    return { order, settlement };
+    return { order, settlement: null };
   }
 
   /** 订单列表统一附加结算状态：未生成流水也显示“待结算”，不隐藏任何订单。 */

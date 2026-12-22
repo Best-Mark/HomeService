@@ -1,6 +1,7 @@
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { Company } from '../modules/companies/entities/company.entity';
 import { Order } from '../modules/orders/entities/order.entity';
+import { Review } from '../modules/reviews/entities/review.entity';
 import { Settlement } from '../modules/settlement/entities/settlement.entity';
 import { SystemLog } from '../modules/system/entities/system-log.entity';
 import { Team } from '../modules/teams/entities/team.entity';
@@ -34,6 +35,7 @@ export interface DbSettings {
 const entities = [
   Company,
   Order,
+  Review,
   Settlement,
   SystemLog,
   Team,

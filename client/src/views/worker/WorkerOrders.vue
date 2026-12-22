@@ -57,6 +57,7 @@
           结算状态：{{ order.settlementStatusLabel || '待结算' }}
           <span v-if="order.settlementAmount !== null">· 结算 ¥{{ order.settlementAmount }}</span>
         </div>
+        <div v-if="order.status === 6" class="muted tiny">已完工待客户验收，收入待结算。</div>
         <div class="actions">
           <button v-if="tab === 'hall'" class="act primary" :disabled="busyId === order.id" @click="act(order, 'accept')">
             立即抢单
@@ -64,7 +65,7 @@
           <template v-else>
             <button v-if="order.status === 3" class="act primary" :disabled="busyId === order.id" @click="act(order, 'check-in')">上门签到</button>
             <button v-if="order.status === 4" class="act primary" :disabled="busyId === order.id" @click="act(order, 'start')">开始服务</button>
-            <button v-if="[4, 5, 6].includes(order.status)" class="act warm" :disabled="busyId === order.id" @click="act(order, 'finish')">完成服务</button>
+            <button v-if="[4, 5].includes(order.status)" class="act warm" :disabled="busyId === order.id" @click="act(order, 'finish')">完成服务</button>
             <button v-if="order.acceptedAt || order.checkedInAt || order.startedAt || order.completedAt" class="act" @click="openRecord(order)">服务记录</button>
           </template>
         </div>
@@ -125,6 +126,7 @@ const recordTimeline = computed(() => {
     { key: 'checkin', label: '上门签到', time: fmt(o.checkedInAt) },
     { key: 'start', label: '开始服务', time: fmt(o.startedAt) },
     { key: 'done', label: '完成服务', time: fmt(o.completedAt) },
+    { key: 'confirmed', label: '客户确认/自动完成', time: fmt(o.confirmedAt) },
   ];
 });
 
@@ -179,7 +181,7 @@ async function act(order: any, action: 'accept' | 'check-in' | 'start' | 'finish
     return;
   }
   if (action === 'finish') {
-    const ok = await showConfirm('确认服务已完成？完成后将自动结算收入。', '完成服务', '确认完工');
+    const ok = await showConfirm('确认服务已完成？订单进入待验收，客户确认或超时后结算收入。', '完成服务', '确认完工');
     if (!ok) return;
   }
   busyId.value = order.id;
@@ -188,7 +190,7 @@ async function act(order: any, action: 'accept' | 'check-in' | 'start' | 'finish
     if (action === 'check-in') await api.workerCheckInOrder(order.id, location.value.lat, location.value.lng);
     if (action === 'start') await api.workerStartOrder(order.id);
     if (action === 'finish') await api.workerFinishOrder(order.id);
-    showToast('操作成功', 'success');
+    showToast(action === 'finish' ? '已完工，等待客户验收或自动确认' : '操作成功', 'success');
     await loadMine();
     await loadHall();
   } catch (e) {

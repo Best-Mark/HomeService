@@ -33,7 +33,41 @@
     <view class="actions" wx:elif="{{activeTab === 'customer' && item.status === 6}}">
       <view class="btn-primary small" data-id="{{item.id}}" bindtap="complete">确认验收</view>
     </view>
+    <view class="actions" wx:elif="{{activeTab === 'customer' && item.status === 7}}">
+      <view class="btn-primary small" data-id="{{item.id}}" bindtap="openReview">去评价</view>
+    </view>
   </view>
 
   <view class="empty" wx:if="{{!loading && !orders.length}}">暂无订单</view>
+
+  <!-- 评价弹层：操作与引导只在弹层出现，不污染信息层 -->
+  <view class="review-mask" wx:if="{{reviewOpen}}" catchtap="closeReview">
+    <view class="review-panel" catchtap="noop">
+      <view class="review-title">评价本次服务</view>
+      <view class="review-tip">你的评分会帮助其他客户选择师傅</view>
+      <view class="stars">
+        <view
+          wx:for="{{stars}}"
+          wx:key="*this"
+          class="star {{item <= reviewRating ? 'on' : ''}}"
+          data-star="{{item}}"
+          catchtap="chooseStar"
+        >★</view>
+      </view>
+      <view class="review-score">{{reviewRating ? reviewRating + ' 分' : '请选择评分'}}</view>
+      <textarea
+        class="review-input"
+        value="{{reviewComment}}"
+        maxlength="500"
+        placeholder="说说师傅的服务（选填）"
+        bindinput="onReviewInput"
+      />
+      <view class="review-actions">
+        <view class="review-cancel" catchtap="closeReview">取消</view>
+        <view class="btn-primary small {{reviewBusy || !reviewRating ? 'disabled' : ''}}" catchtap="submitReview">
+          {{reviewBusy ? '提交中…' : '提交评价'}}
+        </view>
+      </view>
+    </view>
+  </view>
 </view>

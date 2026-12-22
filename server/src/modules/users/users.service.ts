@@ -163,6 +163,7 @@ export class UsersService {
       { key: 'site_info', value: JSON.stringify(DEFAULT_SITE_INFO), description: '网站管理：LOGO/标题/关键词/简介（SEO）' },
       { key: 'withdraw_min_amount', value: '10', description: '师傅单笔最低提现金额（元）' },
       { key: 'withdraw_daily_limit', value: '3', description: '师傅每日提现次数上限' },
+      { key: 'order_auto_confirm_hours', value: '24', description: '待验收订单超时自动确认（小时）' },
     ];
     for (const seed of seeds) {
       const exists = await this.configs.findOne({ where: { key: seed.key } });

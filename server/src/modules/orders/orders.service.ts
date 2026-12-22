@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, LessThan, Repository } from 'typeorm';
 import { OrderStatus, OrderType, PaymentStatus } from '../../common/constants';
 import { BizException, BizCode } from '../../common/responses/biz.exception';
 import { bizNo } from '../../common/utils/id';
@@ -234,32 +234,94 @@ export class OrdersService {
     return this.serialize(order);
   }
 
-  /** 师傅端点「完成服务」：直接进入已完成并触发结算，用户后续评价不影响收入。 */
+  /** 师傅端点「完成服务」：只进入待验收，收入待客户确认或超时自动确认后才结算。 */
   async finishByWorker(orderId: number, workerId: number) {
     const order = await this.orders.findOne({ where: { id: orderId } });
     if (!order || order.workerId !== workerId) throw new BizException('订单不存在', BizCode.FORBIDDEN);
-    if (![OrderStatus.CHECKED_IN, OrderStatus.IN_SERVICE, OrderStatus.PENDING_ACCEPTANCE].includes(order.status)) {
+    if (![OrderStatus.CHECKED_IN, OrderStatus.IN_SERVICE].includes(order.status)) {
       throw new BizException('当前状态不能完成服务', BizCode.ORDER_STATE);
     }
-    order.status = OrderStatus.COMPLETED;
+    order.status = OrderStatus.PENDING_ACCEPTANCE;
     order.completedAt = new Date();
-    order.paymentStatus = PaymentStatus.SETTLED;
+    order.paymentStatus = PaymentStatus.ESCROWED;
     await this.orders.save(order);
     return this.serialize(order);
   }
 
-  /** 用户验收：验收通过后触发资金结算（结算模块消费此状态）。 */
+  /** 用户验收：只有师傅已完工进入待验收的订单才能确认。 */
   async complete(orderId: number, customerId: number) {
     const order = await this.orders.findOne({ where: { id: orderId } });
     if (!order || order.customerId !== customerId) throw new BizException('订单不存在', BizCode.FORBIDDEN);
-    if (![OrderStatus.CHECKED_IN, OrderStatus.IN_SERVICE, OrderStatus.PENDING_ACCEPTANCE].includes(order.status)) {
-      throw new BizException('当前状态不能验收', BizCode.ORDER_STATE);
+    return this.confirmAcceptance(order, 'customer');
+  }
+
+  /** 超时自动确认：扫描待验收超时订单，逐单幂等确认（失败不影响其他订单）。 */
+  async autoConfirmAcceptance(hours: number) {
+    const cutoff = new Date(Date.now() - Math.max(1, hours) * 60 * 60 * 1000);
+    const rows = await this.orders.find({
+      where: { status: OrderStatus.PENDING_ACCEPTANCE, completedAt: LessThan(cutoff) },
+      take: 100,
+    });
+    const result: Array<{ orderId: number; ok: boolean; message?: string }> = [];
+    for (const order of rows) {
+      try {
+        await this.confirmAcceptance(order, 'timeout');
+        result.push({ orderId: order.id, ok: true });
+      } catch (e) {
+        result.push({ orderId: order.id, ok: false, message: (e as Error).message });
+      }
+    }
+    return result;
+  }
+
+  /** 客户确认与超时确认共用状态机：待验收 → 已完成，并累加师傅完单量。 */
+  private async confirmAcceptance(order: Order, source: 'customer' | 'timeout') {
+    if (order.status !== OrderStatus.PENDING_ACCEPTANCE) {
+      throw new BizException(
+        source === 'timeout' ? '订单不在待验收状态' : '当前状态不能验收',
+        BizCode.ORDER_STATE,
+      );
     }
     order.status = OrderStatus.COMPLETED;
-    order.completedAt = new Date();
     order.paymentStatus = PaymentStatus.SETTLED;
+    order.confirmedAt = new Date();
+    await this.orders.save(order);
+    if (order.workerId) await this.workers.markCompleted(order.workerId);
+    return this.serialize(order);
+  }
+
+  /** 评价写入后把订单推进到已评价，便于客户订单页与后台识别。 */
+  async markRated(orderId: number) {
+    const order = await this.orders.findOne({ where: { id: orderId } });
+    if (!order) throw new BizException('订单不存在', BizCode.NOT_FOUND);
+    if (order.status === OrderStatus.RATED) return this.serialize(order);
+    if (order.status !== OrderStatus.COMPLETED) {
+      throw new BizException('当前状态不能评价', BizCode.ORDER_STATE);
+    }
+    order.status = OrderStatus.RATED;
     await this.orders.save(order);
     return this.serialize(order);
+  }
+
+  /** 评价校验用内部查询：序列化结果不暴露 customerId，避免越权误判。 */
+  async findForReview(orderId: number) {
+    const order = await this.orders.findOne({ where: { id: orderId } });
+    if (!order) throw new BizException('订单不存在', BizCode.NOT_FOUND);
+    return {
+      id: order.id,
+      customerId: order.customerId,
+      workerId: order.workerId,
+      status: order.status,
+    };
+  }
+
+  /** 自愈补漏：已确认但可能缺结算流水的订单，按完成时间倒序扫描。 */
+  async listCompletedForSettlement() {
+    return this.orders.find({
+      where: { status: In([OrderStatus.COMPLETED, OrderStatus.RATED]) },
+      order: { completedAt: 'DESC' },
+      take: 200,
+    });
   }
 
   async listCustomer(customerId: number) {
@@ -291,6 +353,7 @@ export class OrdersService {
       checkedInAt: o.checkedInAt,
       startedAt: o.startedAt,
       completedAt: o.completedAt,
+      confirmedAt: o.confirmedAt,
       address: o.address,
       matchRadius: o.matchRadius,
       workerId: o.workerId,

@@ -12,12 +12,19 @@ const TABS = [
 Page({
   data: {
     tabs: TABS,
+    stars: [1, 2, 3, 4, 5],
     activeTab: 'customer',
     orders: [],
     loading: true,
+    reviewOpen: false,
+    reviewOrderId: null,
+    reviewRating: 0,
+    reviewComment: '',
+    reviewBusy: false,
   },
 
-  async onLoad() {
+  async onLoad(options) {
+    if (options && options.tab) this.setData({ activeTab: options.tab });
     try {
       await ensureLogin();
     } catch (e) {
@@ -101,6 +108,54 @@ Page({
       this.load();
     } catch (err) {
       wx.showToast({ title: err.message || '验收失败', icon: 'none' });
+    }
+  }, 1000),
+
+  openReview(e) {
+    if (this.data.reviewOpen) return;
+    this.setData({
+      reviewOpen: true,
+      reviewOrderId: e.currentTarget.dataset.id,
+      reviewRating: 0,
+      reviewComment: '',
+      reviewBusy: false,
+    });
+  },
+
+  closeReview() {
+    if (this.data.reviewBusy) return;
+    this.setData({ reviewOpen: false, reviewOrderId: null });
+  },
+
+  noop() {},
+
+  chooseStar(e) {
+    this.setData({ reviewRating: Number(e.currentTarget.dataset.star) });
+  },
+
+  onReviewInput(e) {
+    this.setData({ reviewComment: e.detail.value });
+  },
+
+  /** 评价提交：按钮 disabled 态 + reviewBusy 守卫，失败保留输入供重试。 */
+  submitReview: throttle(async function () {
+    const { reviewBusy, reviewOrderId, reviewRating, reviewComment } = this.data;
+    if (reviewBusy || !reviewOrderId || !reviewRating) return;
+    this.setData({ reviewBusy: true });
+    try {
+      await api.rateOrder(reviewOrderId, reviewRating, reviewComment);
+      wx.showToast({ title: '评价成功', icon: 'success' });
+      this.setData({
+        reviewOpen: false,
+        reviewOrderId: null,
+        reviewRating: 0,
+        reviewComment: '',
+      });
+      this.load();
+    } catch (err) {
+      wx.showToast({ title: err.message || '评价失败', icon: 'none' });
+    } finally {
+      this.setData({ reviewBusy: false });
     }
   }, 1000),
 });

@@ -62,7 +62,7 @@
         <span class="avatar avatar-sm">{{ (w.name || '师').slice(0, 1) }}</span>
         <span class="worker-main">
           <span class="worker-name">{{ w.name }}</span>
-          <span class="muted">{{ w.distanceText }} · ⭐ {{ w.rating || '5.0' }}</span>
+          <span class="muted">{{ w.distanceText }} · ⭐ {{ w.rating || '5.0' }} · {{ w.reviewCount || 0 }} 条评价</span>
         </span>
         <span class="worker-tags">
           <span v-for="s in (w.skills || []).slice(0, 2)" :key="s" class="tag">{{ s }}</span>

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { Order } from '../orders/entities/order.entity';
 import { Settlement } from '../settlement/entities/settlement.entity';
 import { UsersModule } from '../users/users.module';
 import { WorkersModule } from '../workers/workers.module';
@@ -13,7 +14,7 @@ import { WithdrawalsService } from './withdrawals.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Withdrawal, WithdrawalAccount, Settlement]),
+    TypeOrmModule.forFeature([Withdrawal, WithdrawalAccount, Settlement, Order]),
     UsersModule,
     WorkersModule,
   ],

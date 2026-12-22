@@ -314,6 +314,64 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
       return { changed: accepted.changed || started.changed };
     },
   },
+  {
+    id: 'orders.column.confirmed_at',
+    grp: 'orders',
+    descr: '订单客户确认/超时自动完成时间',
+    run: addColumnIfMissing(
+      'orders',
+      'confirmedAt',
+      'ALTER TABLE orders ADD COLUMN confirmedAt DATETIME NULL',
+    ),
+  },
+  {
+    id: 'reviews.table.v1',
+    grp: 'reviews',
+    descr: '客户评价：一单一评，评分回填师傅档案用于推荐',
+    run: async (ctx) => {
+      if (await tableExists(ctx, 'reviews')) return { changed: false };
+      if (ctx.isMysql) {
+        await ctx.dataSource.query(`
+          CREATE TABLE reviews (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            orderId INT NOT NULL,
+            workerId INT NOT NULL,
+            customerId INT NOT NULL,
+            rating TINYINT NOT NULL,
+            comment VARCHAR(500) NULL,
+            createdAt DATETIME NOT NULL,
+            UNIQUE KEY uk_reviews_order (orderId),
+            KEY idx_reviews_worker (workerId)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `);
+      } else {
+        await ctx.dataSource.query(`
+          CREATE TABLE reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            orderId INTEGER NOT NULL,
+            workerId INTEGER NOT NULL,
+            customerId INTEGER NOT NULL,
+            rating INTEGER NOT NULL,
+            comment VARCHAR(500) NULL,
+            createdAt DATETIME NOT NULL,
+            UNIQUE (orderId)
+          )
+        `);
+        await ctx.dataSource.query('CREATE INDEX IF NOT EXISTS idx_reviews_worker ON reviews (workerId)');
+      }
+      return { changed: true };
+    },
+  },
+  {
+    id: 'workers.column.review_count',
+    grp: 'workers',
+    descr: '师傅评价数，供 C 端展示与推荐参考',
+    run: addColumnIfMissing(
+      'workers',
+      'reviewCount',
+      'ALTER TABLE workers ADD COLUMN reviewCount INTEGER NOT NULL DEFAULT 0',
+    ),
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────

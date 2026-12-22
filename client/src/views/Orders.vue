@@ -51,8 +51,40 @@
         <div class="actions" v-else-if="active === 'customer' && o.status === 6">
           <button class="btn-primary small" :disabled="busyId === o.id" @click="complete(o.id)">确认验收 ›</button>
         </div>
+        <div class="actions" v-else-if="active === 'customer' && o.status === 7">
+          <button class="btn-primary small" :disabled="busyId === o.id || reviewOpen" @click="openReview(o)">去评价 ›</button>
+        </div>
       </div>
     </div>
+
+    <BottomSheet v-model="reviewOpen" title="评价本次服务">
+      <div v-if="reviewOrder" class="review-form">
+        <p class="review-tip">你的评分会帮助其他客户选择师傅</p>
+        <div class="stars">
+          <button
+            v-for="n in 5"
+            :key="n"
+            type="button"
+            class="star"
+            :class="{ on: n <= reviewRating }"
+            @click="reviewRating = n"
+          >★</button>
+        </div>
+        <div class="star-label">{{ reviewRating ? reviewRating + ' 分' : '请选择评分' }}</div>
+        <textarea
+          v-model="reviewComment"
+          maxlength="500"
+          rows="4"
+          placeholder="说说师傅的服务（选填）"
+        ></textarea>
+        <div class="review-actions">
+          <button type="button" class="review-cancel" @click="reviewOpen = false">取消</button>
+          <button type="button" class="btn-primary small" :disabled="reviewSubmitting || !reviewRating" @click="submitReview">
+            {{ reviewSubmitting ? '提交中…' : '提交评价' }}
+          </button>
+        </div>
+      </div>
+    </BottomSheet>
 
     <div v-if="!loading && !orders.length" class="empty rise-2">
       <div class="empty-icon">📋</div>
@@ -67,6 +99,7 @@
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { api } from '@/api';
+import BottomSheet from '@/components/BottomSheet.vue';
 import { getLocation, statusLabel } from '@/utils/geo';
 import { showToast, showConfirm } from '@/utils/toast';
 
@@ -80,6 +113,11 @@ const active = ref('customer');
 const orders = ref<any[]>([]);
 const loading = ref(true);
 const busyId = ref<number | null>(null);
+const reviewOpen = ref(false);
+const reviewOrder = ref<any>(null);
+const reviewRating = ref(0);
+const reviewComment = ref('');
+const reviewSubmitting = ref(false);
 
 function decorate(o: any) {
   return { ...o, statusText: statusLabel(o.status) };
@@ -163,6 +201,31 @@ async function complete(id: number) {
     busyId.value = null;
   }
 }
+
+function openReview(order: any) {
+  if (reviewOpen.value) return;
+  reviewOrder.value = order;
+  reviewRating.value = 0;
+  reviewComment.value = '';
+  reviewOpen.value = true;
+}
+
+/** 评价提交：弹层按钮 disabled + reviewSubmitting 守卫，失败保留输入供重试。 */
+async function submitReview() {
+  if (reviewSubmitting.value || !reviewOrder.value || !reviewRating.value) return;
+  reviewSubmitting.value = true;
+  try {
+    await api.rateOrder(reviewOrder.value.id, reviewRating.value, reviewComment.value);
+    showToast('评价成功，感谢您的反馈', 'success');
+    reviewOpen.value = false;
+    reviewOrder.value = null;
+    await load();
+  } catch (e) {
+    showToast((e as Error).message || '评价失败', 'error');
+  } finally {
+    reviewSubmitting.value = false;
+  }
+}
 </script>
 
 <style scoped>
@@ -184,4 +247,13 @@ async function complete(id: number) {
 .sk-line { height: 14px; margin-bottom: 12px; }
 .sk-wide { width: 60%; }
 .sk-short { width: 40%; }
+.review-form { padding-bottom: 4px; }
+.review-tip { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+.stars { display: flex; gap: 10px; }
+.star { border: 0; background: transparent; font-size: 32px; line-height: 1; color: #d8dbe0; padding: 0; cursor: pointer; }
+.star.on { color: #f5a623; }
+.star-label { font-size: 13px; color: var(--muted); margin: 8px 0 12px; }
+.review-form textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--r-md); padding: 10px; font-size: 14px; resize: none; background: #fff; color: var(--text); }
+.review-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 14px; }
+.review-cancel { border: 0; background: transparent; color: var(--muted); font-size: 14px; }
 </style>

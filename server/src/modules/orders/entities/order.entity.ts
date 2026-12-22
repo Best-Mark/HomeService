@@ -80,6 +80,9 @@ export class Order {
   @Column({ type: 'datetime', nullable: true, comment: '师傅完工时间' })
   completedAt: Date | null;
 
+  @Column({ type: 'datetime', nullable: true, comment: '客户确认或超时自动完成时间' })
+  confirmedAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 
