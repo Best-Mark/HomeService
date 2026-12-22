@@ -423,6 +423,32 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
     descr: '批次号索引（批量发证检索）',
     run: addIndexIfMissing('certificates', 'idx_certificates_batch_no', ['batchNo']),
   },
+  {
+    id: 'workers.column.id_card_hash',
+    grp: 'workers',
+    descr: '身份证 HMAC：实名唯一性检索，一个身份证只能对应一个师傅档案',
+    run: addColumnIfMissing(
+      'workers',
+      'idCardHash',
+      'ALTER TABLE workers ADD COLUMN idCardHash VARCHAR(64) NULL',
+    ),
+  },
+  {
+    id: 'workers.index.id_card_hash_unique',
+    grp: 'workers',
+    descr: '身份证唯一索引（存量空值不冲突，MySQL/SQLite 均允许多个 NULL）',
+    run: addIndexIfMissing('workers', 'idx_workers_id_card_hash', ['idCardHash'], { unique: true }),
+  },
+  {
+    id: 'workers.column.verified_at',
+    grp: 'workers',
+    descr: '实名认证通过时间，未实名师傅可筛选补认证',
+    run: addColumnIfMissing(
+      'workers',
+      'verifiedAt',
+      'ALTER TABLE workers ADD COLUMN verifiedAt DATETIME NULL',
+    ),
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────

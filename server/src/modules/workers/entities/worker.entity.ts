@@ -25,8 +25,15 @@ export class Worker {
   @Column({ length: 64 })
   realName: string;
 
-  @Column({ length: 128, nullable: true, select: false, comment: '身份证号加密存储' })
+  @Index({ unique: true })
+  @Column({ length: 64, nullable: true, comment: '身份证 HMAC，唯一性检索；明文不落库' })
+  idCardHash: string | null;
+
+  @Column({ length: 256, nullable: true, select: false, comment: '身份证号 AES 加密存储' })
   idCardEncrypted: string | null;
+
+  @Column({ type: 'datetime', nullable: true, comment: '实名认证通过时间' })
+  verifiedAt: Date | null;
 
   @Column({ type: 'simple-json', nullable: true, comment: '技能标签：["日常保洁","除尘除螨"]' })
   skills: string[] | null;

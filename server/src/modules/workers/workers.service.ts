@@ -1,19 +1,27 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserRole, WorkerStatus } from '../../common/constants';
 import { BizException, BizCode } from '../../common/responses/biz.exception';
+import { decryptSensitive, encryptSensitive, hmac, maskIdCard } from '../../common/utils/crypto';
 import { geoHash, haversine, formatDistance, estimateEtaMinutes } from '../lbs/utils/geo';
 import { TrainingService } from '../training/training.service';
 import { User } from '../users/entities/user.entity';
 import { Worker } from './entities/worker.entity';
+import { normalizeIdCard, normalizeRealName } from './identity';
 
 export interface RegisterWorkerInput {
   certificateCode: string;
   phone: string;
-  realName?: string;
+  realName: string;
+  idCard: string;
   skills?: string[];
-  idCardEncrypted?: string;
+}
+
+export interface VerifyIdentityInput {
+  realName: string;
+  idCard: string;
 }
 
 @Injectable()
@@ -22,22 +30,48 @@ export class WorkersService {
     @InjectRepository(Worker) private readonly workers: Repository<Worker>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly training: TrainingService,
+    private readonly config: ConfigService,
   ) {}
 
-  /** 师傅注册：证书校验 → 建档案 → 核销证书 → 赋 WORKER 角色，全程一码一人。 */
+  /** 身份证 HMAC 唯一性：同一身份证不能对应多个师傅档案，防止一人多号。 */
+  private async assertIdCardUnique(idCardHash: string, exceptWorkerId?: number) {
+    const exists = await this.workers.findOne({ where: { idCardHash } });
+    if (exists && exists.id !== exceptWorkerId) {
+      throw new BizException('该身份证已认证过其他师傅账号，请勿重复注册', BizCode.FORBIDDEN);
+    }
+  }
+
+  private idCardFields(idCard: string) {
+    const secret = this.config.get<string>('auth.jwtSecret') ?? '';
+    return {
+      idCardHash: hmac(idCard, secret),
+      idCardEncrypted: encryptSensitive(idCard, secret),
+      verifiedAt: new Date(),
+    };
+  }
+
+  /** 师傅注册：实名校验 → 证书校验 → 建档案 → 核销证书 → 赋 WORKER 角色，一证一码一人。 */
   async register(userId: number, dto: RegisterWorkerInput) {
     const existing = await this.workers.findOne({ where: { userId } });
     if (existing) throw new BizException('你已经完成师傅认证', BizCode.FORBIDDEN);
 
+    const idCard = normalizeIdCard(dto.idCard);
+    const realName = normalizeRealName(dto.realName);
+    const fields = this.idCardFields(idCard);
+    await this.assertIdCardUnique(fields.idCardHash);
+
     const cert = await this.training.verifyForRegistration(dto.certificateCode, dto.phone);
+    if (cert.traineeName && cert.traineeName.trim() !== realName) {
+      throw new BizException('真实姓名与结业证书学员姓名不一致，请联系培训机构', BizCode.FORBIDDEN);
+    }
     // 技能认可以证书为准：证书带工种时强制采用，杜绝师傅自填未培训技能；老证书无工种时兼容旧入参。
     const skills = cert.skills.length ? cert.skills : (dto.skills ?? []);
     const worker = this.workers.create({
       userId,
       certificateCode: cert.code,
-      realName: dto.realName || cert.traineeName,
+      realName,
       skills,
-      idCardEncrypted: dto.idCardEncrypted ?? null,
+      ...fields,
       status: WorkerStatus.RESTING,
     });
     await this.workers.save(worker);
@@ -54,6 +88,19 @@ export class WorkersService {
   async me(userId: number) {
     const worker = await this.workers.findOne({ where: { userId } });
     if (!worker) throw new BizException('尚未完成师傅认证', BizCode.NOT_FOUND);
+    return this.serialize(worker);
+  }
+
+  /** 存量师傅补实名：同样校验格式与唯一性，不改技能/状态等任何其它字段。 */
+  async verifyIdentity(userId: number, dto: VerifyIdentityInput) {
+    const worker = await this.workers.findOne({ where: { userId } });
+    if (!worker) throw new BizException('尚未完成师傅认证', BizCode.NOT_FOUND);
+    const idCard = normalizeIdCard(dto.idCard);
+    const realName = normalizeRealName(dto.realName);
+    const fields = this.idCardFields(idCard);
+    await this.assertIdCardUnique(fields.idCardHash, worker.id);
+    Object.assign(worker, fields, { realName });
+    await this.workers.save(worker);
     return this.serialize(worker);
   }
 
@@ -174,13 +221,21 @@ export class WorkersService {
     return this.serialize(worker);
   }
 
-  /** 敏感字段（身份证密文等）默认 select:false，序列化再兜一层，防止误泄漏。 */
+  /** 敏感字段（身份证密文等）默认 select:false，序列化只给脱敏号与实名状态，绝不回明文/密文。 */
   private serialize(w: Worker) {
+    let idCardMasked = '';
+    if (w.idCardHash) {
+      const secret = this.config.get<string>('auth.jwtSecret') ?? '';
+      idCardMasked = maskIdCard(decryptSensitive(w.idCardEncrypted ?? '', secret));
+    }
     return {
       id: w.id,
       userId: w.userId,
       certificateCode: w.certificateCode,
       realName: w.realName,
+      idCardMasked,
+      identityVerified: !!w.idCardHash,
+      verifiedAt: w.verifiedAt,
       skills: w.skills ?? [],
       rating: Number(w.rating),
       reviewCount: w.reviewCount ?? 0,

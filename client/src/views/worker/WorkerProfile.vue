@@ -13,6 +13,7 @@
           <div style="margin-left:12px">
             <strong>{{ worker?.realName || '未认证师傅' }}</strong>
             <div class="muted">证书 {{ worker?.certificateCode || '—' }}</div>
+            <div class="muted">实名 {{ worker?.idCardMasked || '未认证' }}</div>
           </div>
         </div>
         <span class="pill">{{ worker?.status === 1 ? '接单中' : '休息中' }}</span>
@@ -22,6 +23,21 @@
         <div><strong>{{ worker?.completedOrders || 0 }}</strong><span>完成单</span></div>
         <div><strong>{{ worker?.etaMinutes || 20 }}</strong><span>预计到达</span></div>
       </div>
+    </section>
+
+    <section v-if="!worker?.identityVerified" class="card rise rise-2">
+      <div class="section-title">完成实名认证</div>
+      <p class="muted">实名信息仅用于资质核验，展示时只保留脱敏号码；同一身份证只能认证一个师傅账号。</p>
+      <div class="field-label">真实姓名</div>
+      <input v-model="identityForm.realName" class="input" placeholder="与身份证一致" />
+      <div class="field-label">身份证号</div>
+      <input v-model="identityForm.idCard" class="input" maxlength="18" placeholder="18 位身份证号" />
+      <button
+        class="btn-primary"
+        style="margin-top:14px"
+        :disabled="identityBusy || !identityForm.realName.trim() || !identityForm.idCard.trim()"
+        @click="submitIdentity"
+      >{{ identityBusy ? '提交中…' : '提交实名认证' }}</button>
     </section>
 
     <section class="card rise rise-2">
@@ -91,6 +107,8 @@ const form = reactive({ realName: '' });
 const claimOpen = ref(false);
 const claimBusy = ref(false);
 const claimForm = reactive({ code: '', phone: '' });
+const identityBusy = ref(false);
+const identityForm = reactive({ realName: '', idCard: '' });
 
 async function load() {
   try {
@@ -113,6 +131,23 @@ async function save() {
   } catch (e) {
     showToast((e as Error).message || '保存失败', 'error');
   } finally { busy.value = false; }
+}
+
+/** 补实名：按钮 disabled + identityBusy 守卫成对防重入，成功后刷新档案。 */
+async function submitIdentity() {
+  if (identityBusy.value) return;
+  if (!identityForm.realName.trim() || !identityForm.idCard.trim()) return;
+  identityBusy.value = true;
+  try {
+    const updated = await api.verifyIdentity(identityForm.realName.trim(), identityForm.idCard.trim().toUpperCase());
+    worker.value = updated;
+    identityForm.idCard = '';
+    showToast('实名认证已完成', 'success');
+  } catch (e) {
+    showToast((e as Error).message || '实名认证失败', 'error');
+  } finally {
+    identityBusy.value = false;
+  }
 }
 
 /** 追加技能：按钮 disabled + claimBusy 守卫成对防重入，成功后刷新档案。 */

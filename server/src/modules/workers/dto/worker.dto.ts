@@ -14,20 +14,32 @@ export class RegisterWorkerDto {
   @IsNotEmpty()
   phone: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty({ description: '真实姓名（与身份证一致，实名必填）' })
   @IsString()
-  realName?: string;
+  @IsNotEmpty()
+  realName: string;
 
   @ApiPropertyOptional({ type: [String], description: '兼容旧证书；新证书技能以证书为准，可不传' })
   @IsOptional()
   @IsArray()
   skills?: string[];
 
-  @ApiPropertyOptional()
-  @IsOptional()
+  @ApiProperty({ description: '18 位身份证号，服务端加密存储，仅回传脱敏号' })
   @IsString()
-  idCardEncrypted?: string;
+  @IsNotEmpty()
+  idCard: string;
+}
+
+export class VerifyIdentityDto {
+  @ApiProperty({ description: '真实姓名（与身份证一致）' })
+  @IsString()
+  @IsNotEmpty()
+  realName: string;
+
+  @ApiProperty({ description: '18 位身份证号' })
+  @IsString()
+  @IsNotEmpty()
+  idCard: string;
 }
 
 export class ClaimCertificateDto {

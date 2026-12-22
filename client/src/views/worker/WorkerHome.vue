@@ -25,11 +25,17 @@
         </div>
         <div class="muted tiny">认证后按以上工种接单；之后学会新工种，可用新证书码在师傅资料里追加。</div>
       </div>
-      <div class="field-label">姓名</div>
-      <input v-model="form.realName" class="input" placeholder="真实姓名（留空则用证书姓名）" />
-      <button class="btn-primary" style="margin-top:18px" :disabled="busy || !certSkills.length" @click="register">
-        {{ busy ? '正在提交…' : '提交认证，开启师傅端 ›' }}
-      </button>
+      <div class="field-label">真实姓名</div>
+      <input v-model="form.realName" class="input" placeholder="与身份证一致" />
+      <div class="field-label">身份证号</div>
+      <input v-model="form.idCard" class="input" maxlength="18" placeholder="18 位身份证号，加密存储" />
+      <p class="muted tiny">实名信息仅用于资质核验，仅展示脱敏号码；同一身份证只能认证一个师傅账号。</p>
+      <button
+        class="btn-primary"
+        style="margin-top:18px"
+        :disabled="busy || !certSkills.length || !form.realName.trim() || !form.idCard.trim()"
+        @click="register"
+      >{{ busy ? '正在提交…' : '提交认证，开启师傅端 ›' }}</button>
       <p v-if="!certSkills.length" class="muted tiny">请先校验证书，确认可接单工种后再提交认证。</p>
     </section>
 
@@ -103,7 +109,7 @@ const data = ref<any>(null);
 const busy = ref(false);
 const verifying = ref(false);
 const certSkills = ref<string[]>([]);
-const form = reactive({ phone: '', certificateCode: '', realName: '' });
+const form = reactive({ phone: '', certificateCode: '', realName: '', idCard: '' });
 
 const recent = computed(() => data.value?.recentOrders || []);
 
@@ -154,15 +160,19 @@ async function register() {
   if (busy.value || !certSkills.value.length) return;
   if (!/^1\d{10}$/.test(form.phone)) return showToast('请输入正确手机号', 'error');
   if (!form.certificateCode.trim()) return showToast('请输入结业证书码', 'error');
+  if (!form.realName.trim()) return showToast('请输入真实姓名', 'error');
+  if (!form.idCard.trim()) return showToast('请输入身份证号', 'error');
   busy.value = true;
   try {
-    // 技能由服务端按证书写入，前端不再自填
+    // 技能由服务端按证书写入；身份证由服务端加密存储，前端只传一次明文
     worker.value = await api.registerWorker({
       certificateCode: form.certificateCode.trim().toUpperCase(),
       phone: form.phone,
-      realName: form.realName,
+      realName: form.realName.trim(),
+      idCard: form.idCard.trim().toUpperCase(),
       skills: [],
     });
+    form.idCard = '';
     showToast('认证提交成功，开始接单吧', 'success');
     await load();
   } catch (e) {

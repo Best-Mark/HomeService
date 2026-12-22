@@ -7,6 +7,7 @@ import {
   NearbyQuery,
   RegisterWorkerDto,
   UpdateWorkerDto,
+  VerifyIdentityDto,
   WorkerStatusDto,
 } from './dto/worker.dto';
 import { WorkersService } from './workers.service';
@@ -36,6 +37,12 @@ export class WorkersController {
   @ApiOperation({ summary: '追加技能：用新结业证书码核销并并入档案技能' })
   claim(@Req() req: AuthedRequest, @Body() dto: ClaimCertificateDto) {
     return this.workers.claimCertificate(req.user.id, dto);
+  }
+
+  @Post('identity/verify')
+  @ApiOperation({ summary: '存量师傅补实名认证（身份证唯一性校验）' })
+  verifyIdentity(@Req() req: AuthedRequest, @Body() dto: VerifyIdentityDto) {
+    return this.workers.verifyIdentity(req.user.id, dto);
   }
 
   @Put('me')
