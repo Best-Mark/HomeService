@@ -5,6 +5,7 @@ import {
   Get,
   Param,
   Post,
+  Query,
   Put,
   Req,
   UseGuards,
@@ -18,6 +19,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { requestUrl } from '../../common/utils/origin';
 import {
   CreateWorkerServiceDto,
+  PublicWorkerServicesQueryDto,
   UpdateWorkerServiceDto,
   WorkerServiceStatusDto,
 } from './dto/worker-service.dto';
@@ -66,6 +68,13 @@ export class WorkerServicesController {
   @ApiOperation({ summary: '删除推广服务' })
   remove(@Req() req: AuthedRequest, @Param('id') id: number) {
     return this.services.remove(req.user.id, Number(id));
+  }
+
+  @Public()
+  @Get('public')
+  @ApiOperation({ summary: 'C 端公开服务列表（可按服务类型筛选）' })
+  publicList(@Query() query: PublicWorkerServicesQueryDto) {
+    return this.services.publicList(query.serviceType, query.limit ?? 50);
   }
 
   @Public()

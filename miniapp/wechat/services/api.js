@@ -33,6 +33,10 @@ module.exports = {
   geocode: (address) => get('/lbs/geocode', { address }),
   distance: (lat1, lng1, lat2, lng2) => get('/lbs/distance', { lat1, lng1, lat2, lng2 }, { silent: true }),
 
+  // 师傅公开服务（C 端可浏览）
+  publicWorkerServices: (serviceType, limit) =>
+    get('/worker-services/public', { serviceType, limit: limit || 50 }, { silent: true }),
+
   // 结算
   mySettlements: () => get('/settlements/mine'),
 };

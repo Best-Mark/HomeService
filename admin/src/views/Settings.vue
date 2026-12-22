@@ -7,9 +7,14 @@
       <el-table :data="configs" style="width: 100%; margin-top: 20px">
         <el-table-column prop="key" label="配置键" width="260" />
         <el-table-column prop="description" label="说明" />
-        <el-table-column prop="value" label="当前值" width="160">
+        <el-table-column prop="value" label="当前值" min-width="260">
           <template #default="{ row }">
-            <el-input v-model="row.value" size="small" />
+            <el-input
+              v-model="row.value"
+              size="small"
+              :type="row.key === 'service_types' ? 'textarea' : 'text'"
+              :autosize="row.key === 'service_types' ? { minRows: 3, maxRows: 8 } : false"
+            />
           </template>
         </el-table-column>
         <el-table-column label="操作" width="100">
@@ -32,6 +37,7 @@ const keys = [
   { key: 'commission_rate', description: '平台佣金比例 %' },
   { key: 'lbs_fence_radius_m', description: '上门签到围栏半径（米）' },
   { key: 'lbs_default_radius_m', description: '抢单大厅默认距离（米）' },
+  { key: 'service_types', description: '服务类型目录 JSON（客户/师傅/C端共用）' },
   { key: 'max_concurrent_orders', description: '师傅进行中订单上限' },
   { key: 'retention_days', description: '商单质保金冻结天数' },
   { key: 'insurance_enabled', description: '商单强制投保开关' },

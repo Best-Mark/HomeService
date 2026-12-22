@@ -61,7 +61,7 @@ async function load() {
 onMounted(load);
 
 function order() {
-  router.push({ path: '/publish', query: { serviceType: service.value?.serviceType, worker: service.value?.worker?.name } });
+  router.push({ path: '/publish', query: { skill: service.value?.serviceType, worker: service.value?.worker?.name } });
 }
 
 async function copy() {

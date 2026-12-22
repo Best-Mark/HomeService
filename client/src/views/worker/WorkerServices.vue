@@ -16,7 +16,12 @@
         <div class="field-label">服务名称</div>
         <input v-model="form.title" class="input" maxlength="60" placeholder="如：日常保洁 · 2小时" />
         <div class="field-label">服务类型</div>
-        <input v-model="form.serviceType" class="input" maxlength="40" placeholder="日常保洁 / 深度保洁" />
+        <BottomSelect
+          v-model="form.serviceType"
+          :options="serviceTypeOptionsRef"
+          label="服务类型"
+          placeholder="选择服务类型"
+        />
         <div class="field-label">服务说明</div>
         <textarea v-model="form.description" class="input" rows="3" maxlength="500" placeholder="简单说明服务内容与亮点"></textarea>
         <div class="two-col">
@@ -65,8 +70,11 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import { api } from '@/api';
+import BottomSelect from '@/components/BottomSelect.vue';
+import { loadServiceTypes, serviceTypeOptions } from '@/utils/serviceTypes';
 import { showConfirm, showToast } from '@/utils/toast';
 
+const serviceTypeOptionsRef = ref<Array<{ value: string; label: string }>>([]);
 const rows = ref<any[]>([]);
 const busy = ref(false);
 const formOpen = ref(false);
@@ -86,6 +94,9 @@ function openEdit(row: any) {
     title: row.title, serviceType: row.serviceType, description: row.description || '',
     price: row.price, durationHours: row.durationHours, coverUrl: row.coverUrl || '',
   });
+  if (row.serviceType && !serviceTypeOptionsRef.value.some((o) => o.value === row.serviceType)) {
+    serviceTypeOptionsRef.value.push({ value: row.serviceType, label: row.serviceType });
+  }
   formOpen.value = true;
 }
 
@@ -93,11 +104,24 @@ async function load() {
   try { rows.value = await api.workerServices(); }
   catch (e) { showToast((e as Error).message || '服务加载失败', 'error'); }
 }
-onMounted(load);
+async function loadTypes() {
+  try {
+    serviceTypeOptionsRef.value = serviceTypeOptions(await loadServiceTypes());
+  } catch {
+    showToast('服务类型加载失败，请稍后重试', 'error');
+  }
+}
+onMounted(() => {
+  void loadTypes();
+  void load();
+});
 
 async function save() {
   if (busy.value) return;
   if (!form.title.trim() || !form.serviceType.trim()) return showToast('请填写服务名称和类型', 'error');
+  if (!serviceTypeOptionsRef.value.some((o) => o.value === form.serviceType)) {
+    return showToast('请选择服务类型', 'error');
+  }
   busy.value = true;
   try {
     const payload = { ...form, title: form.title.trim(), serviceType: form.serviceType.trim() };

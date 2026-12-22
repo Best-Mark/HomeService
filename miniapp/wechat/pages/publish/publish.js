@@ -2,13 +2,12 @@ const api = require('../../services/api');
 const { ensureLogin } = require('../../utils/auth');
 const { chooseLocation } = require('../../utils/location');
 const { throttle } = require('../../utils/util');
-
-const TEMPLATES = ['日常保洁', '深度保洁', '开荒保洁', '家电清洗', '月嫂育儿', '老人陪护'];
+const serviceTypes = require('../../utils/service-types');
 
 /** 人性化：需求模板一键填、语音转文字、地图选点、薪资区间，减少打字 */
 Page({
   data: {
-    templates: TEMPLATES,
+    templates: [],
     serviceType: '',
     description: '',
     amount: '',
@@ -17,6 +16,15 @@ Page({
     longitude: null,
     serviceAt: '',
     busy: false,
+  },
+
+  async onLoad() {
+    const list = await serviceTypes.load();
+    const templates = serviceTypes.names(list);
+    const pending = wx.getStorageSync('pendingServiceType');
+    const serviceType = pending && templates.indexOf(pending) >= 0 ? pending : '';
+    if (pending) wx.removeStorageSync('pendingServiceType');
+    this.setData({ templates, serviceType });
   },
 
   async chooseTemplate(e) {

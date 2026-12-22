@@ -85,17 +85,11 @@ import { useRouter } from 'vue-router';
 import { useSiteStore } from '@/stores/site';
 import { api } from '@/api';
 import { getLocation } from '@/utils/geo';
+import { loadServiceTypes, type ServiceTypeItem } from '@/utils/serviceTypes';
 
 const router = useRouter();
 const site = useSiteStore();
-const services = [
-  { key: '日常保洁', icon: '🧹', desc: '按小时计费·专业培训' },
-  { key: '深度保洁', icon: '✨', desc: '角落除尘·除螨' },
-  { key: '开荒保洁', icon: '🏠', desc: '新居开荒·团队作业' },
-  { key: '家电清洗', icon: '🔧', desc: '空调/油烟机清洗' },
-  { key: '月嫂育儿', icon: '👶', desc: '持证上岗·可查证书' },
-  { key: '老人陪护', icon: '🤝', desc: '耐心细致·实名认证' },
-];
+const services = ref<ServiceTypeItem[]>([]);
 const nearby = ref<any[]>([]);
 const locationText = ref('正在获取位置…');
 const greeting = computed(() => {
@@ -107,6 +101,12 @@ const greeting = computed(() => {
 });
 
 onMounted(async () => {
+  try {
+    const list = await loadServiceTypes();
+    services.value = list.slice(0, 12);
+  } catch {
+    services.value = [];
+  }
   try {
     const loc = await getLocation();
     locationText.value = '已获取位置，为您推荐附近师傅';

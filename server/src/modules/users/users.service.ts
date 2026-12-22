@@ -3,9 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
+  DEFAULT_SERVICE_TYPES,
   ORDER_STATUS_LABEL,
   OrderStatus,
   OrderType,
+  ServiceTypeItem,
   UserRole,
   UserStatus,
   WorkerStatus,
@@ -76,8 +78,8 @@ export class UsersService {
     return { bound: true };
   }
 
-  /** 前端枚举唯一真相源，避免小程序/后台硬编码状态值。 */
-  meta() {
+  /** 前端枚举与服务类型唯一真相源，避免小程序/后台硬编码状态值。 */
+  async meta() {
     return {
       userRoles: UserRole,
       userStatus: UserStatus,
@@ -85,7 +87,41 @@ export class UsersService {
       orderType: OrderType,
       orderStatus: OrderStatus,
       orderStatusLabel: ORDER_STATUS_LABEL,
+      serviceTypes: await this.serviceTypes(),
     };
+  }
+
+  /** 服务类型目录：配置中心可覆盖默认值，脏值一律回落默认，避免全站选项消失。 */
+  async serviceTypes(): Promise<ServiceTypeItem[]> {
+    const raw = await this.getConfig('service_types');
+    if (!raw) return DEFAULT_SERVICE_TYPES;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return DEFAULT_SERVICE_TYPES;
+      const list = parsed
+        .filter((item) => item && typeof item === 'object' && item.enabled !== false)
+        .map((item: any) => ({
+          key: String(item.key ?? item.name ?? '').trim(),
+          name: String(item.name ?? item.key ?? '').trim(),
+          icon: String(item.icon ?? '').trim(),
+          desc: String(item.desc ?? '').trim(),
+          group: String(item.group ?? '其他服务').trim() || '其他服务',
+        }))
+        .filter((item) => item.key && item.name);
+      return list.length ? list : DEFAULT_SERVICE_TYPES;
+    } catch {
+      return DEFAULT_SERVICE_TYPES;
+    }
+  }
+
+  /** 发布校验：只允许目录内类型，防止自由文本导致 C 端无法归类展示。 */
+  async assertServiceType(value: string) {
+    const name = String(value ?? '').trim();
+    const allowed = await this.serviceTypes();
+    if (!allowed.some((item) => item.key === name)) {
+      throw new BizException('不支持的服务类型，请从列表中选择');
+    }
+    return name;
   }
 
   /** 启动自愈：确保超级管理员存在（幂等，已有则跳过，绝不覆盖改过的密码）。 */
@@ -111,6 +147,11 @@ export class UsersService {
       { key: 'commission_rate', value: '10', description: '平台佣金比例 %' },
       { key: 'lbs_fence_radius_m', value: '200', description: '上门签到围栏半径（米）' },
       { key: 'lbs_default_radius_m', value: '5000', description: '抢单大厅默认距离筛选（米）' },
+      {
+        key: 'service_types',
+        value: JSON.stringify(DEFAULT_SERVICE_TYPES),
+        description: '服务类型目录（客户发布/师傅推广/C端展示共用）',
+      },
       { key: 'max_concurrent_orders', value: '5', description: '师傅同时进行中订单上限（防囤单）' },
       { key: 'retention_days', value: '30', description: '商单质保金冻结天数' },
       { key: 'insurance_enabled', value: 'true', description: '商单强制投保开关' },

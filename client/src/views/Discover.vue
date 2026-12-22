@@ -14,8 +14,46 @@
         </div>
         <BottomSelect v-model="radius" :options="radiusOptions" label="距离范围" placeholder="选择距离" />
       </div>
+      <div class="field-label type-label">服务类型</div>
+      <BottomSelect
+        v-model="serviceTypeFilter"
+        :options="serviceTypeFilterOptions"
+        label="服务类型"
+        placeholder="全部服务"
+      />
       <div v-if="skill" class="filter-skill">当前筛选：<span class="tag">{{ skill }}</span></div>
     </div>
+
+    <div class="section-head service-head">
+      <div>
+        <div class="section-title">师傅发布的服务</div>
+        <div class="section-desc">师傅上架后，C 端可直接浏览并预约</div>
+      </div>
+    </div>
+    <div v-if="serviceLoading" class="pc-grid">
+      <div v-for="i in 2" :key="i" class="card skeleton-card">
+        <div class="skeleton sk-line sk-wide"></div>
+        <div class="skeleton sk-line"></div>
+      </div>
+    </div>
+    <div v-else-if="serviceList.length" class="pc-grid">
+      <button
+        v-for="s in serviceList"
+        :key="s.id"
+        class="card service-card card-hover rise"
+        @click="openService(s)"
+      >
+        <img v-if="s.coverUrl" class="service-cover" :src="s.coverUrl" :alt="s.title" />
+        <div class="row between">
+          <strong class="service-title">{{ s.title }}</strong>
+          <span class="pill">¥{{ s.price }}</span>
+        </div>
+        <div class="service-meta">{{ s.serviceType }} · 预计 {{ s.durationHours }} 小时</div>
+        <div class="muted">⭐ {{ s.worker?.rating || '5.0' }} · {{ s.worker?.name }} · 完成 {{ s.worker?.completedOrders || 0 }} 单</div>
+        <div class="worker-action">查看服务并预约 <span>›</span></div>
+      </button>
+    </div>
+    <div v-else class="service-empty">这个分类还没有师傅发布服务，可直接发布需求智能匹配</div>
 
     <div v-if="loading" class="pc-grid">
       <div v-for="i in 4" :key="i" class="card skeleton-card">
@@ -68,12 +106,17 @@ import { ref, onMounted, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api';
 import { getLocation } from '@/utils/geo';
+import { loadServiceTypes, serviceTypeOptions } from '@/utils/serviceTypes';
 import { showToast } from '@/utils/toast';
 import BottomSelect from '@/components/BottomSelect.vue';
 
 const route = useRoute();
 const router = useRouter();
 const skill = ref((route.query.skill as string) || '');
+const serviceTypeFilter = ref(skill.value);
+const serviceTypeFilterOptions = ref<Array<{ value: string; label: string }>>([{ value: '', label: '全部服务' }]);
+const serviceList = ref<any[]>([]);
+const serviceLoading = ref(true);
 const radius = ref<number>(5000);
 const radiusOptions = [
   { value: 3000, label: '3km' },
@@ -96,8 +139,44 @@ async function load() {
   }
 }
 
-onMounted(load);
+async function loadServices() {
+  serviceLoading.value = true;
+  try {
+    const list = await api.publicWorkerServices(serviceTypeFilter.value || undefined, 50);
+    serviceList.value = list || [];
+  } catch {
+    serviceList.value = [];
+  } finally {
+    serviceLoading.value = false;
+  }
+}
+
+async function loadTypes() {
+  try {
+    const list = await loadServiceTypes();
+    serviceTypeFilterOptions.value = [{ value: '', label: '全部服务' }, ...serviceTypeOptions(list)];
+  } catch {
+    serviceTypeFilterOptions.value = [{ value: '', label: '全部服务' }];
+  }
+}
+
+async function loadAll() {
+  await Promise.all([load(), loadServices()]);
+}
+
+onMounted(() => {
+  void loadTypes().then(loadAll);
+});
 watch(radius, load);
+watch(serviceTypeFilter, () => {
+  skill.value = serviceTypeFilter.value;
+  void loadAll();
+});
+
+/** 查看师傅发布的服务详情 */
+function openService(s: any) {
+  router.push(`/worker-service/${s.promoCode}`);
+}
 
 /** 选师傅 → 带技能预填发布需求，减少重复输入，促成下一步 */
 function chooseWorker(w: any) {
@@ -129,4 +208,11 @@ defineExpose({ showToast });
 .sk-line { height: 14px; margin-bottom: 12px; }
 .sk-avatar { width: 40px; height: 40px; border-radius: 50%; }
 .sk-wide { width: 70%; }
+.type-label { margin-top: 12px; margin-bottom: 6px; }
+.service-head { margin-top: 18px; }
+.service-card { text-align: left; border: 1px solid var(--border); padding: 16px; }
+.service-cover { width: 100%; height: 110px; object-fit: cover; border-radius: var(--r-md); margin-bottom: 12px; }
+.service-title { font-size: 15px; }
+.service-meta { margin: 8px 0 6px; color: var(--text-soft); font-size: 13px; }
+.service-empty { padding: 18px; text-align: center; color: var(--muted); font-size: 13px; background: #fff; border: 1px dashed var(--border); border-radius: var(--r-lg); }
 </style>

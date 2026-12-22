@@ -109,6 +109,8 @@ export const api = {
   setWorkerServiceStatus: (id: number, status: number) =>
     http.put(`/worker-services/${id}/status`, { status }),
   removeWorkerService: (id: number) => http.del(`/worker-services/${id}`),
+  publicWorkerServices: (serviceType?: string, limit = 50) =>
+    http.get('/worker-services/public', { serviceType, limit }, { headers: { 'X-Silent-Auth': '1' } }),
   publicWorkerService: (code: string) =>
     http.get(`/worker-services/public/${code}`, undefined, { headers: { 'X-Silent-Auth': '1' } }),
 

@@ -34,11 +34,12 @@ export class OrdersService {
 
   /** 路径A：标准商城直接下单，资金托管待支付。 */
   async createRetail(customerId: number, dto: CreateRetailInput) {
+    const serviceType = await this.users.assertServiceType(dto.serviceType);
     const order = this.orders.create({
       orderNo: bizNo('HS'),
       type: OrderType.RETAIL,
       customerId,
-      serviceType: dto.serviceType,
+      serviceType,
       description: dto.description ?? null,
       amount: dto.amount.toFixed(2),
       status: OrderStatus.PENDING_PAYMENT,
@@ -57,11 +58,12 @@ export class OrdersService {
 
   /** 路径B：结构化发布需求，进入匹配中，等待智能推荐与沟通转化。 */
   async publishLead(customerId: number, dto: CreateRetailInput) {
+    const serviceType = await this.users.assertServiceType(dto.serviceType);
     const order = this.orders.create({
       orderNo: bizNo('LD'),
       type: OrderType.RETAIL,
       customerId,
-      serviceType: dto.serviceType,
+      serviceType,
       description: dto.description ?? null,
       amount: dto.amount.toFixed(2),
       status: OrderStatus.MATCHING,

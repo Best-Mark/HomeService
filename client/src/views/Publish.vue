@@ -26,6 +26,7 @@
           @click="form.serviceType = t"
         >{{ t }}</button>
       </div>
+      <div v-if="!templates.length" class="field-note">服务类型加载中，请稍候…</div>
     </div>
 
     <div class="card rise rise-2">
@@ -72,11 +73,12 @@ import { useRoute, useRouter } from 'vue-router';
 import { api } from '@/api';
 import BottomSelect from '@/components/BottomSelect.vue';
 import { getLocation } from '@/utils/geo';
+import { loadServiceTypes, serviceTypeNames } from '@/utils/serviceTypes';
 import { showToast } from '@/utils/toast';
 
 const route = useRoute();
 const router = useRouter();
-const templates = ['日常保洁', '深度保洁', '开荒保洁', '家电清洗', '月嫂育儿', '老人陪护'];
+const templates = ref<string[]>([]);
 const radiusOptions = [
   { value: 1000, label: '1 公里内' },
   { value: 3000, label: '3 公里内' },
@@ -100,9 +102,15 @@ function toast(msg: string, kind: 'info' | 'success' | 'error' = 'info') {
   showToast(msg, kind);
 }
 
-onMounted(() => {
-  const skill = route.query.skill as string;
-  if (skill && templates.indexOf(skill) >= 0) form.serviceType = skill;
+onMounted(async () => {
+  try {
+    const list = await loadServiceTypes();
+    templates.value = serviceTypeNames(list);
+    const wanted = (route.query.skill || route.query.serviceType) as string;
+    if (wanted && templates.value.indexOf(wanted) >= 0) form.serviceType = wanted;
+  } catch {
+    toast('服务类型加载失败，请稍后重试', 'error');
+  }
 });
 
 /** 地图选点：WEB 端用浏览器定位 + 地址由用户填写（精确门牌号由用户补充）。 */
