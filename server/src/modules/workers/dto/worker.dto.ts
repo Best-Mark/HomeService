@@ -19,14 +19,27 @@ export class RegisterWorkerDto {
   @IsString()
   realName?: string;
 
-  @ApiProperty({ type: [String] })
+  @ApiPropertyOptional({ type: [String], description: '兼容旧证书；新证书技能以证书为准，可不传' })
+  @IsOptional()
   @IsArray()
-  skills: string[];
+  skills?: string[];
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   idCardEncrypted?: string;
+}
+
+export class ClaimCertificateDto {
+  @ApiProperty({ description: '追加授权的新结业证书码' })
+  @IsString()
+  @IsNotEmpty()
+  certificateCode: string;
+
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  phone: string;
 }
 
 export class UpdateWorkerDto {

@@ -159,6 +159,14 @@ export class TrainingService {
     return this.certificates.findOne({ where: { code } });
   }
 
+  /** 某师傅名下所有已核销证书认可技能的并集：追加授权后的最终可接单工种。 */
+  async skillsOfWorker(workerId: number): Promise<string[]> {
+    const certs = await this.certificates.find({
+      where: { verifiedWorkerId: workerId, status: CertificateStatus.VERIFIED },
+    });
+    return Array.from(new Set(certs.flatMap((cert) => cert.skills ?? [])));
+  }
+
   /** 核销：注册成功后一码一人。 */
   async consume(code: string, workerId: number) {
     const cert = await this.certificates.findOne({ where: { code } });

@@ -68,6 +68,8 @@ export const api = {
   verifyCertificate: (code: string, phone: string) =>
     http.post('/training/certificates/verify', { code, phone }),
   registerWorker: (data: any) => http.post('/workers/register', data),
+  claimCertificate: (code: string, phone: string) =>
+    http.post('/workers/certificates/claim', { certificateCode: code, phone }),
   workerMe: () => http.get('/workers/me'),
   setWorkerStatus: (status: number) => http.put('/workers/status', { status }),
   reportLocation: (lat: number, lng: number) => http.post('/workers/location', { lat, lng }),

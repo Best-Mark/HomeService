@@ -1,7 +1,14 @@
 import { Body, Controller, Get, Post, Put, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Request } from 'express';
-import { LocationDto, NearbyQuery, RegisterWorkerDto, UpdateWorkerDto, WorkerStatusDto } from './dto/worker.dto';
+import {
+  ClaimCertificateDto,
+  LocationDto,
+  NearbyQuery,
+  RegisterWorkerDto,
+  UpdateWorkerDto,
+  WorkerStatusDto,
+} from './dto/worker.dto';
 import { WorkersService } from './workers.service';
 
 interface AuthedRequest extends Request {
@@ -23,6 +30,12 @@ export class WorkersController {
   @ApiOperation({ summary: '我的师傅档案' })
   me(@Req() req: AuthedRequest) {
     return this.workers.me(req.user.id);
+  }
+
+  @Post('certificates/claim')
+  @ApiOperation({ summary: '追加技能：用新结业证书码核销并并入档案技能' })
+  claim(@Req() req: AuthedRequest, @Body() dto: ClaimCertificateDto) {
+    return this.workers.claimCertificate(req.user.id, dto);
   }
 
   @Put('me')

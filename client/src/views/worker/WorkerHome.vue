@@ -23,7 +23,7 @@
         <div class="skill-tags">
           <span v-for="skill in certSkills" :key="skill" class="tag">{{ skill }}</span>
         </div>
-        <div class="muted tiny">认证后按以上工种接单，不可自行添加未培训技能</div>
+        <div class="muted tiny">认证后按以上工种接单；之后学会新工种，可用新证书码在师傅资料里追加。</div>
       </div>
       <div class="field-label">姓名</div>
       <input v-model="form.realName" class="input" placeholder="真实姓名（留空则用证书姓名）" />

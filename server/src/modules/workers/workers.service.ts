@@ -12,7 +12,7 @@ export interface RegisterWorkerInput {
   certificateCode: string;
   phone: string;
   realName?: string;
-  skills: string[];
+  skills?: string[];
   idCardEncrypted?: string;
 }
 
@@ -57,14 +57,29 @@ export class WorkersService {
     return this.serialize(worker);
   }
 
+  /**
+   * 已认证师傅追加技能：学新工种时由机构另发一张证书码，核销后并入档案技能。
+   * 一码仍是一人；同一张码不能重复追加，追加范围严格等于新证书工种。
+   */
+  async claimCertificate(userId: number, dto: { certificateCode: string; phone: string }) {
+    const worker = await this.workers.findOne({ where: { userId } });
+    if (!worker) throw new BizException('尚未完成师傅认证', BizCode.NOT_FOUND);
+    const cert = await this.training.verifyForRegistration(dto.certificateCode, dto.phone);
+    if (!cert.skills.length) throw new BizException('该证书未绑定培训工种，无法追加技能');
+    await this.training.consume(cert.code, worker.id);
+    const merged = Array.from(new Set([...(worker.skills ?? []), ...cert.skills]));
+    worker.skills = merged;
+    await this.workers.save(worker);
+    return this.serialize(worker);
+  }
+
   async updateProfile(userId: number, patch: { realName?: string; skills?: string[]; serviceGrids?: string[] }) {
     const worker = await this.workers.findOne({ where: { userId } });
     if (!worker) throw new BizException('尚未完成师傅认证', BizCode.NOT_FOUND);
     if (patch.realName) worker.realName = patch.realName;
     if (patch.skills) {
-      // 后续改技能同样受证书约束：只能收窄或保持，不能自行新增未培训工种。
-      const cert = await this.training.certificateByCode(worker.certificateCode);
-      const allowed = cert?.skills ?? [];
+      // 技能边界 = 名下所有已核销证书的并集：追加授权后自动放宽，仍不能自行新增未培训工种。
+      const allowed = await this.training.skillsOfWorker(worker.id);
       if (allowed.length) {
         const extra = patch.skills.filter((skill) => !allowed.includes(skill));
         if (extra.length) {
