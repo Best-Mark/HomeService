@@ -148,8 +148,7 @@ function goDiscover(skill: string) {
   background: #fff; color: var(--brand-dark); font-weight: 700; font-size: 14px;
   display: inline-flex; align-items: center; gap: 6px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
-  animation: breathe 3.5s ease-in-out infinite;
-  transition: transform var(--dur) var(--ease);
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 .hero-cta:active { transform: scale(0.96); }
 .hero-cta .cta-arrow { font-size: 20px; line-height: 1; margin-left: 2px; }
