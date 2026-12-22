@@ -165,3 +165,21 @@ export const DEFAULT_SERVICE_TYPES: ServiceTypeItem[] = [
   { key: '上门洗车', name: '上门洗车', icon: '🚗', desc: '内外清洁·预约上门', group: '汽车生活' },
   { key: '汽车保养', name: '汽车保养', icon: '🔧', desc: '机油/滤芯/基础检测', group: '汽车生活' },
 ];
+
+/** 后台管理用的分类项：目录字段 + 启停 + 排序，存库为唯一真相源。 */
+export interface ManagedServiceTypeItem extends ServiceTypeItem {
+  enabled: boolean;
+  sort: number;
+}
+
+/** 初始只开放历史核心 6 项，其余预置但停用，由运营在后台逐步开放。 */
+export const INITIAL_OPEN_SERVICE_TYPE_COUNT = 6;
+
+/** 生成服务类型种子：前 N 项启用、其余停用，供后台逐项开放。 */
+export function seedServiceTypes(): ManagedServiceTypeItem[] {
+  return DEFAULT_SERVICE_TYPES.map((item, index) => ({
+    ...item,
+    enabled: index < INITIAL_OPEN_SERVICE_TYPE_COUNT,
+    sort: index + 1,
+  }));
+}

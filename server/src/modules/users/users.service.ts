@@ -3,10 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
-  DEFAULT_SERVICE_TYPES,
+  ManagedServiceTypeItem,
   ORDER_STATUS_LABEL,
   OrderStatus,
   OrderType,
+  seedServiceTypes,
   SettlementStatus,
   SETTLEMENT_STATUS_LABEL,
   ServiceTypeItem,
@@ -95,27 +96,69 @@ export class UsersService {
     };
   }
 
-  /** 服务类型目录：配置中心可覆盖默认值，脏值一律回落默认，避免全站选项消失。 */
+  /** 服务类型目录：只返回启用项并按运营排序；脏值回落初始开放集，避免全站选项消失。 */
   async serviceTypes(): Promise<ServiceTypeItem[]> {
+    const list = await this.managedServiceTypes();
+    return list
+      .filter((item) => item.enabled)
+      .map(({ key, name, icon, desc, group }) => ({ key, name, icon, desc, group }));
+  }
+
+  /** 后台管理视图：全量（含停用）按 sort 排序；脏值回落种子，绝不写空缓存。 */
+  async managedServiceTypes(): Promise<ManagedServiceTypeItem[]> {
     const raw = await this.getConfig('service_types');
-    if (!raw) return DEFAULT_SERVICE_TYPES;
-    try {
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return DEFAULT_SERVICE_TYPES;
-      const list = parsed
-        .filter((item) => item && typeof item === 'object' && item.enabled !== false)
-        .map((item: any) => ({
-          key: String(item.key ?? item.name ?? '').trim(),
-          name: String(item.name ?? item.key ?? '').trim(),
-          icon: String(item.icon ?? '').trim(),
-          desc: String(item.desc ?? '').trim(),
-          group: String(item.group ?? '其他服务').trim() || '其他服务',
-        }))
-        .filter((item) => item.key && item.name);
-      return list.length ? list : DEFAULT_SERVICE_TYPES;
-    } catch {
-      return DEFAULT_SERVICE_TYPES;
+    let source: any[] = [];
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) source = parsed;
+      } catch {
+        source = [];
+      }
     }
+    if (!source.length) return seedServiceTypes();
+    const seen = new Set<string>();
+    const list = source
+      .filter((item) => item && typeof item === 'object')
+      .map((item: any, index: number) => ({
+        key: String(item.key ?? item.name ?? '').trim(),
+        name: String(item.name ?? item.key ?? '').trim(),
+        icon: String(item.icon ?? '').trim(),
+        desc: String(item.desc ?? '').trim(),
+        group: String(item.group ?? '其他服务').trim() || '其他服务',
+        enabled: item.enabled !== false,
+        sort: Number.isFinite(Number(item.sort)) ? Number(item.sort) : index + 1,
+      }))
+      .filter((item) => {
+        if (!item.key || !item.name || seen.has(item.key)) return false;
+        seen.add(item.key);
+        return true;
+      })
+      .sort((a, b) => a.sort - b.sort);
+    return list.length ? list : seedServiceTypes();
+  }
+
+  /** 后台全量保存：标识唯一、至少启用一项，写库为唯一真相源。 */
+  async saveManagedServiceTypes(
+    items: Array<Pick<ServiceTypeItem, 'key' | 'name'> & Partial<ManagedServiceTypeItem>>,
+  ) {
+    const list = (items || []).map((item, index) => ({
+      key: String(item.key ?? '').trim(),
+      name: String(item.name ?? '').trim(),
+      icon: String(item.icon ?? '').trim(),
+      desc: String(item.desc ?? '').trim(),
+      group: String(item.group ?? '其他服务').trim() || '其他服务',
+      enabled: item.enabled !== false,
+      sort: Number.isFinite(Number(item.sort)) ? Number(item.sort) : index + 1,
+    }));
+    if (!list.length) throw new BizException('至少保留一个服务分类');
+    if (list.some((item) => !item.key)) throw new BizException('分类标识不能为空');
+    if (new Set(list.map((item) => item.key)).size !== list.length) {
+      throw new BizException('分类标识不能重复');
+    }
+    if (!list.some((item) => item.enabled)) throw new BizException('至少启用一个服务分类');
+    await this.setConfig('service_types', JSON.stringify(list));
+    return { total: list.length, enabled: list.filter((item) => item.enabled).length };
   }
 
   /** 发布校验：只允许目录内类型，防止自由文本导致 C 端无法归类展示。 */
@@ -153,8 +196,8 @@ export class UsersService {
       { key: 'lbs_default_radius_m', value: '5000', description: '抢单大厅默认距离筛选（米）' },
       {
         key: 'service_types',
-        value: JSON.stringify(DEFAULT_SERVICE_TYPES),
-        description: '服务类型目录（客户发布/师傅推广/C端展示共用）',
+        value: JSON.stringify(seedServiceTypes()),
+        description: '服务类型目录（后台管理启停/排序，客户发布/师傅推广/C端展示共用）',
       },
       { key: 'max_concurrent_orders', value: '5', description: '师傅同时进行中订单上限（防囤单）' },
       { key: 'retention_days', value: '30', description: '商单质保金冻结天数' },

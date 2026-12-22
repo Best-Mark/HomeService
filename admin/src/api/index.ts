@@ -60,6 +60,8 @@ export const api = {
   meta: () => http.get('/users/meta'),
   getConfig: (key: string) => http.get(`/users/config/${key}`),
   setConfig: (key: string, value: string) => http.put('/users/config', { key, value }),
+  serviceTypes: () => http.get('/users/service-types'),
+  saveServiceTypes: (items: any[]) => http.put('/users/service-types', { items }),
   companies: () => http.get('/companies/list'),
   approveCompany: (id: number, verified: number) =>
     http.put(`/companies/${id}/approve`, { verified }),
