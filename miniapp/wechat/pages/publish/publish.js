@@ -15,15 +15,20 @@ Page({
     latitude: null,
     longitude: null,
     serviceAt: '',
+    validHours: 72,
+    validHourLabels: ['24 小时', '48 小时', '72 小时（推荐）', '7 天'],
+    validHourValues: [24, 48, 72, 168],
+    validHourIndex: 2,
     busy: false,
   },
 
-  async onLoad() {
+  async onLoad(options) {
     const list = await serviceTypes.load();
     const templates = serviceTypes.names(list);
     const pending = wx.getStorageSync('pendingServiceType');
-    const serviceType = pending && templates.indexOf(pending) >= 0 ? pending : '';
     if (pending) wx.removeStorageSync('pendingServiceType');
+    const wanted = (options && options.serviceType) || pending || '';
+    const serviceType = wanted && templates.indexOf(wanted) >= 0 ? wanted : '';
     this.setData({ templates, serviceType });
   },
 
@@ -72,9 +77,14 @@ Page({
     this.setData({ serviceAt: e.detail.value });
   },
 
+  onValidHoursChange(e) {
+    const index = Number(e.detail.value);
+    this.setData({ validHourIndex: index, validHours: this.data.validHourValues[index] });
+  },
+
   submit: throttle(async function () {
     if (this.data.busy) return;
-    const { serviceType, amount, address, latitude, longitude } = this.data;
+    const { serviceType, amount, address, latitude, longitude, validHours } = this.data;
     if (!serviceType) return wx.showToast({ title: '请选择服务类型', icon: 'none' });
     if (!amount || Number(amount) <= 0) return wx.showToast({ title: '请填写预算', icon: 'none' });
     if (!latitude) return wx.showToast({ title: '请选择服务地址', icon: 'none' });
@@ -89,6 +99,7 @@ Page({
         address,
         latitude,
         longitude,
+        validHours,
         serviceAt: this.data.serviceAt ? new Date(this.data.serviceAt).toISOString() : undefined,
       });
       wx.showToast({ title: '发布成功，正在智能匹配', icon: 'success' });

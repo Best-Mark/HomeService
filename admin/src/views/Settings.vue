@@ -43,6 +43,7 @@ const keys = [
   { key: 'insurance_enabled', description: '商单强制投保开关' },
   { key: 'leader_commission_rate', description: '领班管理提成比例 %' },
   { key: 'order_auto_confirm_hours', description: '待验收订单超时自动确认（小时）' },
+  { key: 'lead_ttl_hours', description: '发布需求默认有效期（小时）' },
 ];
 
 async function load() {

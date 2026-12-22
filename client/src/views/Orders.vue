@@ -35,6 +35,7 @@
           <span class="meta-line">🕒 {{ o.serviceAt || '时间待定' }}</span>
           <span class="meta-line" v-if="o.address">📍 {{ o.address }}</span>
           <span class="meta-line" v-if="o.distanceText">{{ o.distanceText }} · {{ o.summary }}</span>
+          <span class="meta-line" v-if="o.expiresAt && [0, 1, 2].includes(o.status)">⏳ 有效期至 {{ shortTime(o.expiresAt) }}</span>
         </div>
         <div v-if="o.tags && o.tags.length" class="order-tags">
           <span v-for="tag in o.tags" :key="tag" class="tag">{{ tag }}</span>
@@ -53,6 +54,9 @@
         </div>
         <div class="actions" v-else-if="active === 'customer' && o.status === 7">
           <button class="btn-primary small" :disabled="busyId === o.id || reviewOpen" @click="openReview(o)">去评价 ›</button>
+        </div>
+        <div class="actions" v-else-if="active === 'customer' && o.status === 10">
+          <button class="btn-primary small" @click="republish(o)">重新发布 ›</button>
         </div>
       </div>
     </div>
@@ -126,9 +130,16 @@ function decorateHall(o: any) {
   return { ...o, statusText: '待接单', tags: o.tags || [] };
 }
 function statusClass(status: number) {
+  if (status === 10) return 'expired';
   if (status >= 7) return 'done';
   if (status >= 3) return 'doing';
   return 'todo';
+}
+function shortTime(value: unknown) {
+  if (!value) return '';
+  const d = new Date(String(value));
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 async function load() {
@@ -154,6 +165,10 @@ onMounted(load);
 function switchTab(key: string) {
   active.value = key;
   load();
+}
+
+function republish(order: any) {
+  router.push({ path: '/publish', query: { serviceType: order.serviceType } });
 }
 
 /** 所有操作按钮成对防重入：disabled + busyId 守卫。 */
@@ -238,6 +253,7 @@ async function submitReview() {
 .status-pill { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: var(--r-pill); background: var(--brand-soft); color: var(--brand-dark); }
 .status-pill.todo { background: var(--accent-soft); color: #b96a3d; }
 .status-pill.doing { background: #eaf1fb; color: #3c6bab; }
+.status-pill.expired { background: #f1f3f5; color: #8a9099; }
 .order-amount { font-size: 22px; font-weight: 700; color: var(--brand-dark); margin: 8px 0 4px; }
 .order-meta { display: flex; flex-direction: column; }
 .meta-line { font-size: 13px; color: var(--muted); margin-top: 3px; }

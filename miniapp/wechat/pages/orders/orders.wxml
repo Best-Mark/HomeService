@@ -19,6 +19,7 @@
     <view class="muted meta">{{item.amount != null ? '¥' + item.amount : ''}} · {{item.serviceAt || '时间待定'}}</view>
     <view class="muted meta" wx:if="{{item.address}}">{{item.address}}</view>
     <view class="muted meta" wx:if="{{item.distanceText}}">{{item.distanceText}} · {{item.summary}}</view>
+    <view class="muted meta" wx:if="{{item.expiresText && (item.status === 0 || item.status === 1 || item.status === 2)}}">有效期至 {{item.expiresText}}</view>
     <view class="tags" wx:if="{{item.tags && item.tags.length}}">
       <text class="tag" wx:for="{{item.tags}}" wx:for-item="t" wx:key="*this">{{t}}</text>
     </view>
@@ -35,6 +36,9 @@
     </view>
     <view class="actions" wx:elif="{{activeTab === 'customer' && item.status === 7}}">
       <view class="btn-primary small" data-id="{{item.id}}" bindtap="openReview">去评价</view>
+    </view>
+    <view class="actions" wx:elif="{{activeTab === 'customer' && item.status === 10}}">
+      <view class="btn-primary small" data-type="{{item.serviceType}}" bindtap="republish">重新发布</view>
     </view>
   </view>
 

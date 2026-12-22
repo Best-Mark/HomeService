@@ -9,6 +9,13 @@ const TABS = [
   { key: 'hall', label: '抢单大厅' },
 ];
 
+function shortTime(value) {
+  if (!value) return '';
+  const d = new Date(String(value));
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
 Page({
   data: {
     tabs: TABS,
@@ -38,6 +45,11 @@ Page({
     this.load();
   },
 
+  republish(e) {
+    const type = e.currentTarget.dataset.type || '';
+    wx.navigateTo({ url: `/pages/publish/publish?serviceType=${encodeURIComponent(type)}` });
+  },
+
   async load() {
     this.setData({ loading: true });
     try {
@@ -61,7 +73,7 @@ Page({
   },
 
   decorate(o) {
-    return { ...o, statusText: statusLabel(o.status) };
+    return { ...o, statusText: statusLabel(o.status), expiresText: shortTime(o.expiresAt) };
   },
 
   decorateHall(o) {

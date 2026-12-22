@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsArray, IsDateString, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { IsArray, IsDateString, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
 export class CreateOrderDto {
   @ApiProperty() @IsString() @IsNotEmpty() serviceType: string;
@@ -13,6 +13,8 @@ export class CreateOrderDto {
   @ApiPropertyOptional() @Type(() => Number) @IsOptional() @IsNumber() longitude?: number;
   @ApiPropertyOptional({ description: '智能匹配半径（米）' })
   @Type(() => Number) @IsOptional() @IsInt() @Min(500) matchRadius?: number;
+  @ApiPropertyOptional({ description: '需求有效期（小时），不传则用后台 lead_ttl_hours' })
+  @Type(() => Number) @IsOptional() @IsInt() @Min(1) @Max(720) validHours?: number;
   @ApiPropertyOptional() @IsOptional() @IsArray() attachments?: string[];
 }
 

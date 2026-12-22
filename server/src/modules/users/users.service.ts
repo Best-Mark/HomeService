@@ -164,6 +164,7 @@ export class UsersService {
       { key: 'withdraw_min_amount', value: '10', description: '师傅单笔最低提现金额（元）' },
       { key: 'withdraw_daily_limit', value: '3', description: '师傅每日提现次数上限' },
       { key: 'order_auto_confirm_hours', value: '24', description: '待验收订单超时自动确认（小时）' },
+      { key: 'lead_ttl_hours', value: '72', description: '发布需求默认有效期（小时），到期未接单自动下架' },
     ];
     for (const seed of seeds) {
       const exists = await this.configs.findOne({ where: { key: seed.key } });

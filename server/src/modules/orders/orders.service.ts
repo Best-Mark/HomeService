@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, LessThan, Repository } from 'typeorm';
+import { In, IsNull, LessThan, Repository } from 'typeorm';
 import { OrderStatus, OrderType, PaymentStatus } from '../../common/constants';
 import { BizException, BizCode } from '../../common/responses/biz.exception';
 import { bizNo } from '../../common/utils/id';
@@ -20,6 +20,7 @@ export interface CreateRetailInput {
   latitude?: number;
   longitude?: number;
   matchRadius?: number;
+  validHours?: number;
   attachments?: string[];
 }
 
@@ -31,6 +32,15 @@ export class OrdersService {
     private readonly users: UsersService,
     private readonly workers: WorkersService,
   ) {}
+
+  /** 有效期唯一计算入口：配置缺失/脏值回落 72h，用户选择限制 1-720h。 */
+  private async resolveExpiry(validHours?: number) {
+    const configured = Number((await this.users.getConfig('lead_ttl_hours', '72')) ?? 72);
+    const fallback = Number.isFinite(configured) && configured > 0 ? configured : 72;
+    const chosen = Number(validHours ?? fallback);
+    const hours = Number.isFinite(chosen) && chosen > 0 ? Math.min(Math.max(Math.floor(chosen), 1), 720) : fallback;
+    return new Date(Date.now() + hours * 60 * 60 * 1000);
+  }
 
   /** 路径A：标准商城直接下单，资金托管待支付。 */
   async createRetail(customerId: number, dto: CreateRetailInput) {
@@ -50,6 +60,7 @@ export class OrdersService {
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
       matchRadius: dto.matchRadius ?? 5000,
+      expiresAt: await this.resolveExpiry(dto.validHours),
       attachments: dto.attachments ?? null,
     });
     await this.orders.save(order);
@@ -74,20 +85,22 @@ export class OrdersService {
       latitude: dto.latitude ?? null,
       longitude: dto.longitude ?? null,
       matchRadius: dto.matchRadius ?? 5000,
+      expiresAt: await this.resolveExpiry(dto.validHours),
       attachments: dto.attachments ?? null,
     });
     await this.orders.save(order);
     return this.serialize(order);
   }
 
-  /** 抢单大厅：只看待接单线索，隐藏门牌号/电话（隐私保护），前端展示距离与智能标签。 */
+  /** 抢单大厅：只看有效期内待接单线索，隐藏门牌号/电话（隐私保护），前端展示距离与智能标签。 */
   async hall(workerId: number, lat: number, lng: number, radiusMeters = 5000, skill?: string) {
     const qb = this.orders
       .createQueryBuilder('o')
       .where('o.status IN (:...statuses)', {
         statuses: [OrderStatus.PAID, OrderStatus.MATCHING],
       })
-      .andWhere('o.workerId IS NULL');
+      .andWhere('o.workerId IS NULL')
+      .andWhere('o.expiresAt > :now', { now: new Date() });
 
     if (skill) qb.andWhere('o.serviceType = :skill', { skill });
 
@@ -168,6 +181,9 @@ export class OrdersService {
       if (order.workerId) throw new BizException('手慢了，该订单已被其他师傅接走', BizCode.GRAB_FAILED);
       if (![OrderStatus.PAID, OrderStatus.MATCHING].includes(order.status)) {
         throw new BizException('订单当前状态不可接单', BizCode.ORDER_STATE);
+      }
+      if (order.expiresAt && new Date(order.expiresAt).getTime() <= Date.now()) {
+        throw new BizException('需求已过期下架，无法抢单', BizCode.ORDER_STATE);
       }
 
       if (order.serviceAt) {
@@ -253,6 +269,41 @@ export class OrdersService {
     const order = await this.orders.findOne({ where: { id: orderId } });
     if (!order || order.customerId !== customerId) throw new BizException('订单不存在', BizCode.FORBIDDEN);
     return this.confirmAcceptance(order, 'customer');
+  }
+
+  /** 需求到期自动下架：只处理未接单且已过有效期的订单，逐单幂等并保留退款线索。 */
+  async expireLeads() {
+    const now = new Date();
+    const rows = await this.orders.find({
+      where: {
+        status: In([OrderStatus.PENDING_PAYMENT, OrderStatus.PAID, OrderStatus.MATCHING]),
+        workerId: IsNull(),
+        expiresAt: LessThan(now),
+      },
+      take: 200,
+    });
+    const result: Array<{
+      orderId: number; orderNo: string; wasPaid: boolean; ok: boolean; message?: string;
+    }> = [];
+    for (const order of rows) {
+      try {
+        // 二次校验防并发/临界时刻误下架。
+        if (order.expiresAt && new Date(order.expiresAt).getTime() > now.getTime()) continue;
+        const wasPaid = order.status === OrderStatus.PAID || order.paymentStatus === PaymentStatus.ESCROWED;
+        order.status = OrderStatus.EXPIRED;
+        await this.orders.save(order);
+        result.push({ orderId: order.id, orderNo: order.orderNo, wasPaid, ok: true });
+      } catch (e) {
+        result.push({
+          orderId: order.id,
+          orderNo: order.orderNo,
+          wasPaid: false,
+          ok: false,
+          message: (e as Error).message,
+        });
+      }
+    }
+    return result;
   }
 
   /** 超时自动确认：扫描待验收超时订单，逐单幂等确认（失败不影响其他订单）。 */
@@ -354,6 +405,7 @@ export class OrdersService {
       startedAt: o.startedAt,
       completedAt: o.completedAt,
       confirmedAt: o.confirmedAt,
+      expiresAt: o.expiresAt,
       address: o.address,
       matchRadius: o.matchRadius,
       workerId: o.workerId,

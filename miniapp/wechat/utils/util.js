@@ -17,6 +17,7 @@ const STATUS_LABEL = {
   7: '已完成',
   8: '已评价',
   9: '已取消',
+  10: '已过期·已下架',
 };
 
 function statusLabel(status) {

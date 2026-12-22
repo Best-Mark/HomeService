@@ -83,6 +83,9 @@ export class Order {
   @Column({ type: 'datetime', nullable: true, comment: '客户确认或超时自动完成时间' })
   confirmedAt: Date | null;
 
+  @Column({ type: 'datetime', nullable: true, comment: '需求有效期，到期未接单自动下架' })
+  expiresAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

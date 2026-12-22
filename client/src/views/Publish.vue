@@ -56,6 +56,10 @@
       <BottomSelect v-model="form.matchRadius" :options="radiusOptions" label="匹配距离" placeholder="选择匹配距离" />
       <div class="field-note">只在该范围内为您匹配持证师傅</div>
 
+      <div class="field-label" style="margin-top:18px">需求有效期</div>
+      <BottomSelect v-model="form.validHours" :options="validHoursOptions" label="需求有效期" placeholder="选择有效期" />
+      <div class="field-note">到期未接单将自动下架，不影响已接单服务</div>
+
       <div class="field-label" style="margin-top:18px">上门日期（可选）</div>
       <input v-model="form.serviceAt" class="input" type="date" />
     </div>
@@ -86,6 +90,12 @@ const radiusOptions = [
   { value: 10000, label: '10 公里内' },
   { value: 20000, label: '20 公里内' },
 ];
+const validHoursOptions = [
+  { value: 24, label: '24 小时' },
+  { value: 48, label: '48 小时' },
+  { value: 72, label: '72 小时（推荐）' },
+  { value: 168, label: '7 天' },
+];
 const form = reactive({
   serviceType: '',
   description: '',
@@ -94,6 +104,7 @@ const form = reactive({
   lat: 0,
   lng: 0,
   matchRadius: 5000,
+  validHours: 72,
   serviceAt: '',
 });
 const busy = ref(false);
@@ -142,6 +153,7 @@ async function submit() {
       latitude: form.lat,
       longitude: form.lng,
       matchRadius: form.matchRadius,
+      validHours: form.validHours,
       serviceAt: form.serviceAt ? new Date(form.serviceAt).toISOString() : undefined,
     });
     toast('发布成功，正在为您智能匹配', 'success');

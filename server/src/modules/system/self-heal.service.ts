@@ -56,6 +56,7 @@ export class SelfHealService {
       checks.push(await this.ensureAdmin());
       checks.push(await this.ensureSeedConfigs());
       checks.push(await this.ensureRuntimeSnapshot());
+      checks.push(await this.expireLeads());
       checks.push(await this.recoverStuckOrders());
       checks.push(await this.autoConfirmAcceptance());
       checks.push(await this.resetStaleWorkers());
@@ -160,7 +161,7 @@ export class SelfHealService {
     try {
       const path = resolve('./data/runtime-config.json');
       if (existsSync(path)) return { name: 'runtime_snapshot', status: 'ok', detail: '快照已存在' };
-      const keys = ['commission_rate', 'lbs_fence_radius_m', 'lbs_default_radius_m', 'max_concurrent_orders', 'retention_days', 'insurance_enabled', 'leader_commission_rate', 'order_auto_confirm_hours'];
+      const keys = ['commission_rate', 'lbs_fence_radius_m', 'lbs_default_radius_m', 'max_concurrent_orders', 'retention_days', 'insurance_enabled', 'leader_commission_rate', 'order_auto_confirm_hours', 'lead_ttl_hours'];
       const snapshot: Record<string, string | null> = {};
       for (const key of keys) snapshot[key] = await this.users.getConfig(key);
       mkdirSync(dirname(path), { recursive: true });
@@ -171,7 +172,37 @@ export class SelfHealService {
     }
   }
 
-  /** 7. 卡单自补：支付成功但长期停在匹配中的散单，标记异常供运营处理（不自动改价/派单）。 */
+  /** 7. 需求到期下架：未接单且过期的发布需求置 EXPIRED，已支付/托管的只记退款复核线索。 */
+  private async expireLeads(): Promise<HealResult['checks'][number]> {
+    try {
+      const rows = await this.orders.expireLeads();
+      for (const row of rows) {
+        if (!row.ok) {
+          await this.log('warning', `需求 ${row.orderNo} 过期下架失败`, row.message || '', 'recover');
+          continue;
+        }
+        await this.log(
+          row.wasPaid ? 'warning' : 'success',
+          `需求 ${row.orderNo} 已过期下架`,
+          row.wasPaid ? '已支付/托管资金需退款复核' : '',
+          'recover',
+        );
+      }
+      const ok = rows.filter((row) => row.ok).length;
+      const failed = rows.length - ok;
+      return {
+        name: 'expired_leads',
+        status: failed || ok ? 'fixed' : 'ok',
+        detail: ok
+          ? `${ok} 笔过期需求已下架${failed ? `，${failed} 笔失败` : ''}`
+          : '无过期需求',
+      };
+    } catch (e) {
+      return { name: 'expired_leads', status: 'failed', detail: `需求过期下架失败：${(e as Error).message}` };
+    }
+  }
+
+  /** 8. 卡单自补：支付成功但长期停在匹配中的散单，标记异常供运营处理（不自动改价/派单）。 */
   private async recoverStuckOrders(): Promise<HealResult['checks'][number]> {
     try {
       const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000); // 24h

@@ -372,6 +372,31 @@ export const SCHEMA_MIGRATIONS: Migration[] = [
       'ALTER TABLE workers ADD COLUMN reviewCount INTEGER NOT NULL DEFAULT 0',
     ),
   },
+  {
+    id: 'orders.column.expires_at',
+    grp: 'orders',
+    descr: '需求有效期：新发布写入，存量未接单按默认72小时回填',
+    run: async (ctx) => {
+      const column = await addColumnIfMissing(
+        'orders',
+        'expiresAt',
+        'ALTER TABLE orders ADD COLUMN expiresAt DATETIME NULL',
+      )(ctx);
+      // 回填用固定默认 72h：此时运营配置可能尚未 seed，且迁移按发布时口径稳定演进。
+      const sql = ctx.isMysql
+        ? 'UPDATE orders SET expiresAt = DATE_ADD(createdAt, INTERVAL 72 HOUR) WHERE expiresAt IS NULL AND workerId IS NULL AND status IN (0,1,2)'
+        : "UPDATE orders SET expiresAt = datetime(createdAt, '+72 hours') WHERE expiresAt IS NULL AND workerId IS NULL AND status IN (0,1,2)";
+      const res: any = await ctx.dataSource.query(sql);
+      const backfilled = Number(res?.affectedRows ?? res?.changes ?? 0);
+      return { changed: column.changed || backfilled > 0 };
+    },
+  },
+  {
+    id: 'orders.index.idx_orders_status_expires',
+    grp: 'orders',
+    descr: '状态+有效期复合索引（大厅过滤与过期下架扫描）',
+    run: addIndexIfMissing('orders', 'idx_orders_status_expires', ['status', 'expiresAt']),
+  },
 ];
 
 // ─────────────────────────────────────────────────────────────

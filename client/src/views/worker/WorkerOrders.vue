@@ -132,7 +132,7 @@ const recordTimeline = computed(() => {
 
 const LABELS: Record<number, string> = {
   0: '待支付', 1: '待派单', 2: '匹配中', 3: '待签到', 4: '已签到',
-  5: '服务中', 6: '待验收', 7: '已完成', 8: '已评价', 9: '已取消',
+  5: '服务中', 6: '待验收', 7: '已完成', 8: '已评价', 9: '已取消', 10: '已过期',
 };
 function label(status: number) { return LABELS[status] || '处理中'; }
 function maskAddress(address: unknown) {

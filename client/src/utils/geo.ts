@@ -39,6 +39,7 @@ export const STATUS_LABEL: Record<number, string> = {
   7: '已完成',
   8: '已评价',
   9: '已取消',
+  10: '已过期·已下架',
 };
 
 export function statusLabel(status: number): string {

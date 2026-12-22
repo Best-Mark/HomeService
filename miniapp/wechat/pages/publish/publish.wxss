@@ -46,6 +46,12 @@
   font-size: 28rpx;
   margin-bottom: 20rpx;
 }
+.field-note {
+  margin-top: -8rpx;
+  margin-bottom: 20rpx;
+  font-size: 24rpx;
+  color: #8a9099;
+}
 .dock {
   position: fixed;
   left: 24rpx;

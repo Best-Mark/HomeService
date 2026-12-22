@@ -44,6 +44,7 @@ export enum OrderStatus {
   COMPLETED = 7,
   RATED = 8,
   CANCELLED = 9,
+  EXPIRED = 10,
 }
 
 export enum PaymentStatus {
@@ -90,6 +91,7 @@ export const ORDER_STATUS_LABEL: Record<number, string> = {
   7: '已完成',
   8: '已评价',
   9: '已取消',
+  10: '已过期·已下架',
 };
 
 /** 结算状态标签：前端从 /users/meta 读取，避免各端硬编码。 */
